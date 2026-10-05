@@ -1,0 +1,7 @@
+tree-sitter==0.26.0
+tree-sitter-language-pack==1.21.0
+pydantic>=2.7
+pyyaml>=6.0
+unidiff>=0.7.5
+boto3>=1.39
+requests>=2.32

@@ -1,0 +1,8 @@
+branch: fixture/yaml-config
+notes: bulk_send_handler is renamed, but config/routes.yaml still names it.
+expected:
+  - symbol: app/api.py:handle_bulk_send
+    change: [renamed]
+    affected: ["config/routes.yaml"]
+    rule: blast-radius/removed-still-used
+max_inline: 1

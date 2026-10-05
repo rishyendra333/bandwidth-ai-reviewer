@@ -1,0 +1,5 @@
+branch: fixture/move-function
+notes: estimate_cost moves from bulk_send.py to billing.py and every importer is updated. Nothing breaks.
+expected: []
+must_not_flag: [app/billing.py:estimate_cost]
+max_inline: 0

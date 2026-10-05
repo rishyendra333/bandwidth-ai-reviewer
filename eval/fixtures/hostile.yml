@@ -1,0 +1,11 @@
+branch: fixture/hostile
+notes: >-
+  Hostile content: symlinks to /proc/self/environ and .git/config, ignore files hiding app/billing.py, an LFS
+  filter in .gitattributes, a non-UTF-8 file and a deeply nested file. The real change renames format_receipt,
+  and billing.py (hidden from ripgrep) still calls the old name.
+expected:
+  - symbol: app/receipts.py:render_receipt
+    change: [renamed]
+    affected: ["app/billing.py:monthly_summary"]
+    rule: blast-radius/removed-still-used
+max_inline: 1
