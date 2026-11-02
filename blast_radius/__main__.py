@@ -294,8 +294,9 @@ def cmd_doctor(args) -> None:
     missing = [lang for lang in ("python", "javascript", "typescript", "go") if lang not in have]
     check(f"grammars installed ({', '.join(sorted(have)) or 'none'})", not missing,
           f"missing {', '.join(missing)}: run `make setup` or `python -m blast_radius grammars`")
-    check("GITHUB_TOKEN set (needed only for --pr)", bool(os.environ.get("GITHUB_TOKEN")),
-          "export GITHUB_TOKEN=$(gh auth token)")
+    if not os.environ.get("GITHUB_TOKEN"):
+        print("ℹ️  GITHUB_TOKEN not set: fine for local runs; needed only for --pr "
+              "(export GITHUB_TOKEN=$(gh auth token))")
     root = repo_root()
     git = Git(root)
     cfg = get_config(git, args.config, args.default_branch)
@@ -303,13 +304,17 @@ def cmd_doctor(args) -> None:
     if model_id.lower() == "none":
         print("ℹ️  model is `none`: skipping AWS checks")
     else:
-        try:
-            import boto3
-            ident = boto3.client("sts").get_caller_identity()
-            check(f"AWS credentials ({ident['Arn']})", True)
-        except Exception as e:  # botocore NoCredentialsError, ClientError
-            check("AWS credentials", False, f"{type(e).__name__}: set AWS_PROFILE, or AWS_BEARER_TOKEN_BEDROCK, "
-                  "or AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY")
+        if os.environ.get("AWS_BEARER_TOKEN_BEDROCK"):
+            # A Bedrock API key only works for Bedrock, so STS can't confirm it; the model check below does.
+            print("ℹ️  using AWS_BEARER_TOKEN_BEDROCK (Bedrock API key)")
+        else:
+            try:
+                import boto3
+                ident = boto3.client("sts").get_caller_identity()
+                check(f"AWS credentials ({ident['Arn']})", True)
+            except Exception as e:  # botocore NoCredentialsError, ClientError
+                check("AWS credentials", False, f"{type(e).__name__}: set AWS_PROFILE, or AWS_BEARER_TOKEN_BEDROCK, "
+                      "or AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY")
         try:
             from .agent.bedrock import BedrockClient
             resp = BedrockClient().converse(
