@@ -131,7 +131,35 @@ def _repo_for(case: Case, root: Path) -> Git:
     return Git(cache)
 
 
-def diff_only_findings(client, model: str, git: Git, base: str, head: str) -> tuple[list[BlastRadiusFinding], float]:
+CHANGES = {"removed", "renamed", "moved", "signature", "behavior", "export", "contract"}
+SEVERITIES = {"critical", "high", "medium", "low", "info"}
+
+
+def _lenient(f: dict) -> dict:
+    """Coerce a diff-only finding into the schema, so the baseline isn't scored on formatting."""
+    f = dict(f)
+    if f.get("change") not in CHANGES:
+        f["change"] = "behavior"
+    if str(f.get("severity", "")).lower() not in SEVERITIES:
+        f["severity"] = "medium"
+    f["severity"] = str(f["severity"]).lower()
+    try:
+        f["confidence"] = min(1.0, max(0.0, float(f.get("confidence", 0.7))))
+    except (TypeError, ValueError):
+        f["confidence"] = 0.7
+    try:
+        f["line"] = int(f.get("line") or 1)
+    except (TypeError, ValueError):
+        f["line"] = 1
+    aff = f.get("affected") or []
+    f["affected"] = [a if isinstance(a, str) else json.dumps(a) for a in (aff if isinstance(aff, list) else [aff])]
+    for k in ("title", "body", "file"):
+        f[k] = str(f.get(k) or "")
+    return f
+
+
+def diff_only_findings(client, model: str, git: Git, base: str, head: str
+                       ) -> tuple[list[BlastRadiusFinding], float, str]:
     """Arm 1: one model call over the diff, like the first demo's review.py."""
     from .agent.bedrock import estimate_cost
     from .agent.loop import _try_parse_findings
@@ -146,9 +174,17 @@ def diff_only_findings(client, model: str, git: Git, base: str, head: str) -> tu
                            messages=[{"role": "user", "content": [{"text": f"Diff:\n{diff}"}]}],
                            inferenceConfig={"maxTokens": 4000, "temperature": 0})
     text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
-    found, _ = validate_findings(_try_parse_findings(text) or [])
+    parsed = _try_parse_findings(text)
+    raw = [_lenient(f) for f in parsed if isinstance(f, dict)] if isinstance(parsed, list) else []
+    found, errors = validate_findings(raw)
+    if parsed is None:
+        status = f"no findings JSON in reply: {text.strip()[:120]!r}"
+    elif errors:
+        status = f"dropped {len(errors)} invalid finding(s): {errors[0][:120]}"
+    else:
+        status = "ok"
     usage = resp.get("usage", {})
-    return found, estimate_cost(model, usage.get("inputTokens", 0), usage.get("outputTokens", 0))
+    return found, estimate_cost(model, usage.get("inputTokens", 0), usage.get("outputTokens", 0)), status
 
 
 def run_case(case: Case, arm: int, root: Path, model: str, client) -> RunOutcome:
@@ -166,7 +202,7 @@ def run_case(case: Case, arm: int, root: Path, model: str, client) -> RunOutcome
     if arm == 1:
         if client is None:
             return RunOutcome([], [], 0, [], 0.0, 0.0, "skipped (needs a model)")
-        found, cost = diff_only_findings(client, model, git, base, head)
+        found, cost, status = diff_only_findings(client, model, git, base, head)
         inline = found
     else:
         if arm == 2 and client is None:
