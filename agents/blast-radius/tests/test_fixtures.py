@@ -17,7 +17,10 @@ CASES = sorted(p.stem for p in (EVAL_DIR / "fixtures").glob("*.yml"))
 
 @pytest.fixture(scope="module")
 def cfg(repo_root):
-    return parse_config((repo_root / ".github" / "bandwidth-reviewer.yml").read_text())
+    path = repo_root / ".github" / "bandwidth-reviewer.yml"
+    if not path.exists():
+        pytest.skip(f"no demo repo at {repo_root} (clone blast-radius-demo next to bandwidth-ai-reviewer)")
+    return parse_config(path.read_text())
 
 
 def _run(repo_root, cfg, name):

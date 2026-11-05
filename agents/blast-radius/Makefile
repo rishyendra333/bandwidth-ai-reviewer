@@ -1,5 +1,8 @@
-# Blast radius reviewer. Run from .github/bandwidth-reviewer/. `make help` lists targets.
+# Blast radius reviewer. Run from bandwidth-ai-reviewer/agents/blast-radius/. `make help` lists targets.
 # Each target wraps one CLI command; see `uv run python -m blast_radius <command> --help`.
+# BWR_REPO is the repo to review; it defaults to blast-radius-demo cloned next to bandwidth-ai-reviewer.
+
+export BWR_REPO ?= $(abspath ../../../blast-radius-demo)
 
 PY := uv run python -m blast_radius
 FIXTURE ?= rounding
@@ -53,8 +56,9 @@ doctor:
 	$(PY) doctor $(if $(MODEL),--model $(MODEL),)
 
 fixtures:
-	git fetch --no-tags origin '+refs/heads/fixture/*:refs/remotes/origin/fixture/*' '+refs/heads/main:refs/remotes/origin/main'
-	@git branch -r | grep fixture/ | sed 's/^/  /'
+	@test -d "$(BWR_REPO)/.git" || (echo "no repo at $(BWR_REPO): clone blast-radius-demo next to bandwidth-ai-reviewer, or set BWR_REPO" && exit 1)
+	git -C "$(BWR_REPO)" fetch --no-tags origin '+refs/heads/fixture/*:refs/remotes/origin/fixture/*' '+refs/heads/main:refs/remotes/origin/main'
+	@git -C "$(BWR_REPO)" branch -r | grep fixture/ | sed 's/^/  /'
 
 test:
 	uv run --group dev pytest -q

@@ -1,0 +1,51 @@
+name: CI
+
+# No model calls and no AWS. Agent unit tests, lint, and rule-only fixture tests.
+#
+# Secret (optional):
+#   DEMO_REPO_TOKEN  read-only Contents access to rishyendra333/blast-radius-demo, which holds the fixture/*
+#                    branches. Without it the 17 fixture tests skip and the other tests still run.
+#
+# Actions are pinned to commit SHAs; the tag each SHA came from is in the comment next to it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  blast-radius:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_DEMO: ${{ secrets.DEMO_REPO_TOKEN != '' }}
+    defaults:
+      run:
+        working-directory: bandwidth-ai-reviewer/agents/blast-radius
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          path: bandwidth-ai-reviewer
+          persist-credentials: false
+      - name: Check out blast-radius-demo (fixture branches) next to this repo
+        if: env.HAS_DEMO == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: rishyendra333/blast-radius-demo
+          token: ${{ secrets.DEMO_REPO_TOKEN }}
+          path: blast-radius-demo
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Local main branch for the fixture tests
+        if: env.HAS_DEMO == 'true'
+        working-directory: blast-radius-demo
+        run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --group dev
+      - run: uv run python -m blast_radius grammars
+      - run: uv run --group dev ruff check blast_radius tests eval
+      - run: uv run --group dev pytest -q -rs

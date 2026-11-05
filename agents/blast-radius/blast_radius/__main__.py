@@ -20,6 +20,9 @@ FAILURE_FILE = "failure.json"
 
 
 def repo_root() -> Path:
+    """The repo to review: $BWR_REPO if set, else the git repo you're in."""
+    if os.environ.get("BWR_REPO"):
+        return Path(os.environ["BWR_REPO"]).resolve()
     out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     if out.returncode != 0:
         fail("unexpected", error="not inside a git repository")

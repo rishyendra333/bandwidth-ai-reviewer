@@ -5,3 +5,10 @@
 __pycache__/
 .venv/
 .pytest_cache/
+*.sqlite
+run-log.json
+failure.json
+**/eval/.cache/
+**/eval/eval-report.*
+*.egg-info/
+.ruff_cache/

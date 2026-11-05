@@ -15,7 +15,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(os.environ["BWR_REPO"]).resolve() if os.environ.get("BWR_REPO") else \
+    Path(__file__).resolve().parents[3].parent / "blast-radius-demo"   # the demo repo next to this one
 BASE_MARKER = "Add multi-language mock messaging service"
 
 

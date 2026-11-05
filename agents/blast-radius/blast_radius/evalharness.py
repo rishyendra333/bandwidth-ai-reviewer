@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -25,6 +26,13 @@ from .gitio import Git
 from .models import BlastRadiusFinding
 
 EVAL_DIR = Path(__file__).resolve().parents[1] / "eval"
+
+
+def demo_repo() -> Path:
+    """The repo with the mock service and its fixture/* branches: $BWR_REPO, else blast-radius-demo cloned
+    next to this repo (bandwidth-ai-reviewer/agents/blast-radius -> ../../../blast-radius-demo)."""
+    env = os.environ.get("BWR_REPO")
+    return Path(env).resolve() if env else Path(__file__).resolve().parents[3].parent / "blast-radius-demo"
 LARGE_RUN = 40
 ARM_NAMES = {1: "diff-only", 2: "agent, no graph", 3: "blast radius"}
 
@@ -261,7 +269,10 @@ def report(results: list[CaseResult], runs: int) -> str:
 
 
 def main(args) -> None:
-    root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip())
+    root = demo_repo()
+    if not (root / ".git").exists():
+        print(f"No demo repo at {root}. Clone blast-radius-demo next to bandwidth-ai-reviewer, or set BWR_REPO.")
+        sys.exit(1)
     arms = [int(a) for a in str(args.arms).split(",") if a.strip()]
     cases = load_cases(args.set, args.only)
     if not cases:

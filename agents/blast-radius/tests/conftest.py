@@ -3,10 +3,14 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+from blast_radius.evalharness import demo_repo
+
+REPO_ROOT = demo_repo()
 
 
 def has_ref(ref: str) -> bool:
+    if not (REPO_ROOT / ".git").exists():
+        return False
     for candidate in (ref, f"origin/{ref}"):
         r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", candidate], cwd=REPO_ROOT, capture_output=True)
         if r.returncode == 0:
