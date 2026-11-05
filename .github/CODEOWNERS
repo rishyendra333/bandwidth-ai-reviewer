@@ -1,0 +1,15 @@
+# Spec 4.5 and 10: manifests drive IAM and Terraform, prompts steer the models, and the findings pipeline decides
+# what gets posted, so a platform owner must review every change to them.
+# Replace the placeholder teams with the named Bandwidth owning team at handoff (spec 12 "Ownership").
+# Later rules win, so the specific paths come after the catch-all.
+
+*                          @bandwidth/reviewer-maintainers
+
+/agents/*/manifest.yaml    @bandwidth/reviewer-platform
+/agents/*/prompt.md        @bandwidth/reviewer-platform
+/infra/                    @bandwidth/reviewer-platform
+/src/bwr/findings/         @bandwidth/reviewer-platform
+/Dockerfile                @bandwidth/reviewer-platform
+/.dockerignore             @bandwidth/reviewer-platform
+/.github/                  @bandwidth/reviewer-platform
+/github-app/               @bandwidth/reviewer-platform

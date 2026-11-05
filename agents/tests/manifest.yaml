@@ -1,0 +1,19 @@
+# The tests agent: new or changed logic that no test exercises (spec 7.2).
+name: tests
+version: 0.9.0
+owner: "@tests-agent-owner"
+summary: New or changed functions and branches that no test reaches, with a generated test for the most important gap
+aliases: [test-gaps]
+prefix: TST
+priority: 30
+applies_to: {non_test_source_changed: true}
+languages: [python, typescript, javascript, go]
+models: {judge: sonnet, screen: haiku, verify: sonnet}
+budgets: {turns: 6, input_tokens: 80000, output_tokens: 6000, seconds: 240}
+tools: [read_file, grep, get_diff, get_symbol, get_callers, find_tests, list_dir]
+knowledge: [code_graph, tests_map, tests.coverage, repo_profile.test_style]
+thresholds: {min_confidence: 0.8}
+max_inline: 1
+summary_only_rules: [tests/tests-edited-to-match]
+memory_mb: 2048
+timeout_s: 240

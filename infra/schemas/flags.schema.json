@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Bandwidth Reviewer runtime flags (AppConfig)",
+  "description": "docs/pipeline-contract.md 'Runtime flags'. AppConfig JSON Schema validators support draft-04 only. Missing keys fall back to the defaults in bwr.aws.flags.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kill_switch": {
+      "description": "Global kill switch: when true, no review starts.",
+      "type": "boolean"
+    },
+    "paused_orgs": {
+      "description": "GitHub org/user logins whose reviews are paused.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"},
+      "uniqueItems": true
+    },
+    "default_agents": {
+      "description": "Agents that run when a command names none.",
+      "type": "array",
+      "items": {"$ref": "#/definitions/agent_name"},
+      "uniqueItems": true
+    },
+    "paused_agents": {
+      "description": "Per-agent kill switch.",
+      "type": "array",
+      "items": {"$ref": "#/definitions/agent_name"},
+      "uniqueItems": true
+    },
+    "shadow_agents": {
+      "description": "Agents whose shadow alias also runs (output stored, never posted).",
+      "type": "array",
+      "items": {"$ref": "#/definitions/agent_name"},
+      "uniqueItems": true
+    },
+    "quotas": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "per_user_daily": {"type": "integer", "minimum": 0},
+        "per_repo_daily": {"type": "integer", "minimum": 0},
+        "per_org_daily": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "definitions": {
+    "agent_name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$"}
+  }
+}

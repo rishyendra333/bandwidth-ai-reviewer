@@ -1,0 +1,4 @@
+.terraform/
+*.tfplan
+images.auto.tfvars.json
+crash.log

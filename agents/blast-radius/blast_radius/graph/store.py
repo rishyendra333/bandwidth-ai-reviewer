@@ -42,7 +42,7 @@ class Graph:
         self.path = str(path)
         if create and self.path != ":memory:" and Path(self.path).exists():
             Path(self.path).unlink()
-        self.db = sqlite3.connect(self.path)
+        self.db = sqlite3.connect(self.path, check_same_thread=False)  # shared read-only across agent threads
         self.db.row_factory = sqlite3.Row
         if create:
             self.db.executescript(SCHEMA)

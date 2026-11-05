@@ -1,6 +1,7 @@
 name: CI
 
-# No model calls and no AWS. Agent unit tests, lint, and rule-only fixture tests.
+# No model calls and no AWS. Platform, agent and AWS-handler tests (moto + a fake GitHub), lint, agent
+# validation, and the blast-radius prototype suite with its rule-only fixture tests.
 #
 # Secret (optional):
 #   DEMO_REPO_TOKEN  read-only Contents access to rishyendra333/blast-radius-demo, which holds the fixture/*
@@ -16,6 +17,26 @@ permissions:
   contents: read
 
 jobs:
+  product:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: bandwidth-ai-reviewer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          path: bandwidth-ai-reviewer
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --group dev
+      - run: uv run python -m blast_radius grammars
+      - run: uv run bwr validate
+      - run: uv run --group dev ruff check src tests agents/security agents/tests agents/conventions agents/infra agents/blast-radius/agent.py
+      - run: uv run --group dev pytest -q
+
   blast-radius:
     runs-on: ubuntu-latest
     timeout-minutes: 10

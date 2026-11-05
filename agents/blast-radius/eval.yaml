@@ -1,0 +1,6 @@
+# Eval sets that gate this agent (bandwidth-reviewer-evals) and its targets.
+agent: blast-radius
+smoke: {set: smoke, reviewer: bwr-replay}          # 13 planted fixtures; must catch all 10 breaks, 0 noise
+regression: {set: regression, reviewer: bwr, runs: 3}
+release: {set: release, reviewer: bwr, runs: 3}
+targets: {precision: 0.80, precision_lower_bound: 0.70, max_clean_noise: 0.1}

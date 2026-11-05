@@ -1,0 +1,246 @@
+name: Deploy
+
+# Spec 4.5 "Images" and "CI": build one image, push it to ECR, record a digest per agent version, apply dev on merge,
+# then apply prod behind the `prod` environment's required reviewers.
+#
+# Image digests per agent (spec 4.5): every agent gets the tag <agent>-<manifest version>. ECR tags are immutable, so
+# if that tag already exists the agent keeps the digest it has (an unchanged agent keeps running exactly what it ran);
+# only agents whose version changed move to the new image. A platform change (handlers, SDK) moves every function
+# that uses image_uri; bump an agent's version to move that agent too.
+#
+# Repository / environment variables (no secrets):
+#   AWS_REGION
+#   AWS_DEPLOY_ROLE_ARN_DEV        environment `dev`;  trust: sub = repo:<org>/<repo>:environment:dev
+#   AWS_DEPLOY_ROLE_ARN_PROD       environment `prod`; trust: sub = repo:<org>/<repo>:environment:prod
+#   ECR_REPOSITORY_DEV / _PROD     <account>.dkr.ecr.<region>.amazonaws.com/bwr-<env> (terraform output ecr_repository_url)
+#   TF_STATE_BUCKET_DEV / _PROD
+#   APPCONFIG_EXTENSION_LAYER_ARN  optional: AWS AppConfig Lambda extension layer ARN for the Region and x86_64
+#
+# Actions are pinned to commit SHAs; the tag each SHA came from is in the comment next to it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "agents/**"
+      - "infra/**"
+      - "Dockerfile"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.11.4"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      platform_digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_DEV }}
+          role-session-name: deploy-build-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: AppConfig Lambda extension (container images can't use layers)
+        env:
+          LAYER_ARN: ${{ vars.APPCONFIG_EXTENSION_LAYER_ARN }}
+        run: |
+          mkdir -p build/appconfig-extension
+          if [ -z "$LAYER_ARN" ]; then
+            echo "::warning::APPCONFIG_EXTENSION_LAYER_ARN is not set; runtime flags will use built-in defaults"
+            exit 0
+          fi
+          url=$(aws lambda get-layer-version-by-arn --arn "$LAYER_ARN" --query Content.Location --output text)
+          curl -fsSL "$url" -o build/appconfig-extension.zip
+          unzip -q build/appconfig-extension.zip -d build/appconfig-extension
+
+      - name: Log in to ECR
+        env:
+          REPO: ${{ vars.ECR_REPOSITORY_DEV }}
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
+
+      - name: Build and push the platform image
+        id: push
+        env:
+          REPO: ${{ vars.ECR_REPOSITORY_DEV }}
+        run: |
+          tag="platform-${GITHUB_SHA}"
+          docker buildx build . \
+            --platform linux/amd64 \
+            --provenance=false --sbom=false \
+            --build-context appconfig-extension=build/appconfig-extension \
+            --tag "${REPO}:${tag}" \
+            --push
+          digest=$(aws ecr describe-images --repository-name "${REPO##*/}" --image-ids imageTag="$tag" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Platform image: ${REPO}@${digest}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record one digest per agent version
+        env:
+          REPO: ${{ vars.ECR_REPOSITORY_DEV }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          name="${REPO##*/}"
+          manifest=$(aws ecr batch-get-image --repository-name "$name" --image-ids imageDigest="$DIGEST" \
+            --query 'images[0].imageManifest' --output text)
+          echo '{}' > agents.json
+          for f in agents/*/manifest.yaml; do
+            agent=$(yq -r '.name' "$f")        # yq is preinstalled on GitHub-hosted Ubuntu runners
+            version=$(yq -r '.version' "$f")
+            tag="${agent}-${version}"
+            existing=$(aws ecr describe-images --repository-name "$name" --image-ids imageTag="$tag" \
+              --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)
+            if [ -n "$existing" ] && [ "$existing" != "None" ]; then
+              digest="$existing"
+              echo "$agent $version: unchanged ($digest)"
+            else
+              aws ecr put-image --repository-name "$name" --image-tag "$tag" --image-manifest "$manifest" >/dev/null
+              digest="$DIGEST"
+              echo "$agent $version: new image ($digest)"
+            fi
+            python3 - "$agent" "${REPO}@${digest}" <<'EOF'
+          import json, sys
+          d = json.load(open("agents.json")); d[sys.argv[1]] = sys.argv[2]; json.dump(d, open("agents.json", "w"))
+          EOF
+          done
+          python3 - "${REPO}@${DIGEST}" <<'EOF'
+          import json, sys
+          out = {"image_uri": sys.argv[1], "agent_images": json.load(open("agents.json"))}
+          json.dump(out, open("images.auto.tfvars.json", "w"), indent=2)
+          print(json.dumps(out, indent=2))
+          EOF
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: images-dev
+          path: images.auto.tfvars.json
+          retention-days: 90
+
+  apply-dev:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: images-dev
+          path: infra/envs/dev
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_DEV }}
+          role-session-name: deploy-dev-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: terraform apply (dev)
+        working-directory: infra/envs/dev
+        env:
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET_DEV }}
+        run: |
+          terraform init -lockfile=readonly -backend-config="bucket=${STATE_BUCKET}" -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform apply -auto-approve -var-file=images.auto.tfvars.json
+          # What's deployed now; PR plans diff against it.
+          aws s3 cp images.auto.tfvars.json "s3://${STATE_BUCKET}/bandwidth-reviewer/dev/images.auto.tfvars.json"
+
+  apply-prod:
+    needs: [build, apply-dev]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: prod # required reviewers on this environment gate the prod apply
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: images-dev
+          path: promote
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_PROD }}
+          role-session-name: deploy-prod-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Promote the exact dev digests to the prod repository
+        env:
+          DEV_REPO: ${{ vars.ECR_REPOSITORY_DEV }}
+          PROD_REPO: ${{ vars.ECR_REPOSITORY_PROD }}
+        run: |
+          # The prod deploy role needs ecr:BatchGetImage/GetDownloadUrlForLayer on the dev repository
+          # (repository policy) and push rights on the prod repository.
+          for registry in "${DEV_REPO%%/*}" "${PROD_REPO%%/*}"; do
+            aws ecr get-login-password | skopeo login --username AWS --password-stdin "$registry"
+          done
+          python3 - <<'EOF' > promote/copies.txt
+          import json
+          d = json.load(open("promote/images.auto.tfvars.json"))
+          refs = {d["image_uri"]} | set(d["agent_images"].values())
+          print("\n".join(sorted(refs)))
+          EOF
+          while read -r ref; do
+            digest="${ref##*@}"
+            short="${digest#sha256:}"
+            skopeo copy --preserve-digests "docker://${ref}" "docker://${PROD_REPO}:promoted-${short:0:20}" \
+              || echo "already present: ${digest}"
+            got=$(skopeo inspect --format '{{.Digest}}' "docker://${PROD_REPO}@${digest}")
+            [ "$got" = "$digest" ] || { echo "digest mismatch for $ref"; exit 1; }
+          done < promote/copies.txt
+          sed "s#${DEV_REPO}@#${PROD_REPO}@#g" promote/images.auto.tfvars.json > infra/envs/prod/images.auto.tfvars.json
+          cat infra/envs/prod/images.auto.tfvars.json
+
+      - name: terraform apply (prod)
+        working-directory: infra/envs/prod
+        env:
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET_PROD }}
+        run: |
+          terraform init -lockfile=readonly -backend-config="bucket=${STATE_BUCKET}" -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform apply -auto-approve -var-file=images.auto.tfvars.json
+          aws s3 cp images.auto.tfvars.json "s3://${STATE_BUCKET}/bandwidth-reviewer/prod/images.auto.tfvars.json"

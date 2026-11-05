@@ -1,0 +1,18 @@
+# The infra agent: cost-relevant resource changes and a short list of performance problems (spec 7.5).
+name: infra
+version: 0.9.0
+owner: "@infra-agent-owner"
+summary: Terraform/CDK/CloudFormation resource changes that move cost, plus N+1 queries, missing pagination, missing timeouts and blocking calls on request paths
+aliases: [perf, cost]
+prefix: INF
+priority: 50
+applies_to: {iac_changed: true, aws_db_or_http_calls_in_changed_functions: true}
+languages: [python, typescript, javascript, hcl]
+models: {judge: sonnet, screen: haiku, verify: sonnet}
+budgets: {turns: 8, input_tokens: 100000, output_tokens: 6000, seconds: 240}
+tools: [read_file, grep, get_diff, get_symbol, get_callers]
+knowledge: []
+thresholds: {min_confidence: 0.8}
+max_inline: 4
+memory_mb: 1024
+timeout_s: 240

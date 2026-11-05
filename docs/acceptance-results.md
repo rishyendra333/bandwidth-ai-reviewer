@@ -64,4 +64,4 @@ Pushed: blast-radius-demo `898d5ed`, bandwidth-reviewer-evals `aaffb68`, plus th
    - `categorize`
    - the LLM judge, plus the two-person judge audit
    - `plant`
-4. The production `bwr` reviewer doesn't exist yet. Its eval entry (`bwr`) and its no-key replay entry (`bwr-replay`) are ready in `reviewers.yml`.
+4. **Done since:** the production `bwr` reviewer now exists, with all five agents, the GitHub App and the AWS pipeline. On the smoke set its rules-only run (`bwr-rules`) matches the prototype baseline, and `gate --max-lost 0` passes.

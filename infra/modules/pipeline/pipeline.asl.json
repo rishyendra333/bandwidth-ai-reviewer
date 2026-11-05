@@ -1,0 +1,253 @@
+{
+  "Comment": "Bandwidth Reviewer: one execution per review (name = run_id). State holds IDs, S3 keys and 15-minute presigned URLs only; never tokens, code or findings. See docs/pipeline-contract.md.",
+  "StartAt": "Fetch",
+  "TimeoutSeconds": ${execution_timeout_s},
+  "States": {
+    "Fetch": {
+      "Type": "Task",
+      "Comment": "Outside the VPC. Merge base, PR metadata, git objects -> raw tree in S3. Never parses code.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${fetch_arn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "raw_key.$": "$.Payload.fetch.raw_key",
+        "base_sha.$": "$.Payload.fetch.base_sha",
+        "head_sha.$": "$.Payload.fetch.head_sha",
+        "merge_base.$": "$.Payload.fetch.merge_base",
+        "title.$": "$.Payload.fetch.title",
+        "body.$": "$.Payload.fetch.body",
+        "author.$": "$.Payload.fetch.author",
+        "html_url.$": "$.Payload.fetch.html_url",
+        "default_branch.$": "$.Payload.fetch.default_branch"
+      },
+      "ResultPath": "$.fetch",
+      "TimeoutSeconds": ${fetch_timeout_s},
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": ["GitHubTransientError", "States.Timeout"],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 2,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Prepare"
+    },
+    "Prepare": {
+      "Type": "Task",
+      "Comment": "In the VPC. Diff, config, graph overlay, applies_to -> bundle in S3 -> one Map item per agent.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${prepare_arn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "bundle_key.$": "$.Payload.prepare.bundle_key",
+        "items.$": "$.Payload.prepare.items",
+        "not_run.$": "$.Payload.prepare.not_run",
+        "unknown.$": "$.Payload.prepare.unknown"
+      },
+      "ResultPath": "$.prepare",
+      "TimeoutSeconds": ${prepare_timeout_s},
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Agents"
+    },
+    "Agents": {
+      "Type": "Map",
+      "Comment": "Inline Map. A Catch inside each iteration records the failure, so one agent never fails the review.",
+      "ItemsPath": "$.prepare.items",
+      "MaxConcurrency": ${max_concurrency},
+      "ItemSelector": {
+        "item.$": "$$.Map.Item.Value",
+        "run": {
+          "run_id.$": "$.run_id",
+          "installation_id.$": "$.installation_id",
+          "repo.$": "$.repo",
+          "repo_id.$": "$.repo_id",
+          "pr.$": "$.pr",
+          "head_sha.$": "$.head_sha",
+          "status_comment_id.$": "$.status_comment_id",
+          "check_run_id.$": "$.check_run_id"
+        }
+      },
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "Agent",
+        "States": {
+          "Agent": {
+            "Type": "Task",
+            "Comment": "In the VPC. Invokes <agent>:live (or :shadow) by the alias ARN Prepare put in the item.",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName.$": "$.item.function_arn",
+              "Payload.$": "$.item"
+            },
+            "ResultSelector": {
+              "agent.$": "$.Payload.agent",
+              "status.$": "$.Payload.status",
+              "out_key.$": "$.Payload.out_key",
+              "detail.$": "$.Payload.detail"
+            },
+            "ResultPath": "$.result",
+            "TimeoutSeconds": ${agent_timeout_s},
+            "Retry": [
+              {
+                "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 3,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": ["States.ALL"],
+                "ResultPath": "$.error",
+                "Next": "RecordAgentError"
+              }
+            ],
+            "Next": "Progress"
+          },
+          "RecordAgentError": {
+            "Type": "Pass",
+            "Parameters": {
+              "agent.$": "$.item.agent",
+              "status": "error",
+              "out_key.$": "$.item.out_key",
+              "detail.$": "$.error.Error"
+            },
+            "ResultPath": "$.result",
+            "Next": "Progress"
+          },
+          "Progress": {
+            "Type": "Task",
+            "Comment": "Outside the VPC. Sequence-numbered update of the status comment and check run. Its result is discarded.",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${progress_arn}",
+              "Payload": {
+                "run_id.$": "$.run.run_id",
+                "installation_id.$": "$.run.installation_id",
+                "repo.$": "$.run.repo",
+                "repo_id.$": "$.run.repo_id",
+                "pr.$": "$.run.pr",
+                "head_sha.$": "$.run.head_sha",
+                "status_comment_id.$": "$.run.status_comment_id",
+                "check_run_id.$": "$.run.check_run_id",
+                "shadow.$": "$.item.shadow",
+                "agent.$": "$.result.agent",
+                "status.$": "$.result.status",
+                "out_key.$": "$.result.out_key",
+                "detail.$": "$.result.detail"
+              }
+            },
+            "ResultPath": null,
+            "TimeoutSeconds": ${progress_timeout_s},
+            "Retry": [
+              {
+                "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                "IntervalSeconds": 1,
+                "MaxAttempts": 3,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": ["States.ALL"],
+                "ResultPath": null,
+                "Next": "IterationResult"
+              }
+            ],
+            "Next": "IterationResult"
+          },
+          "IterationResult": {
+            "Type": "Pass",
+            "OutputPath": "$.result",
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.results",
+      "Next": "Aggregate"
+    },
+    "Aggregate": {
+      "Type": "Task",
+      "Comment": "In the VPC. Findings pipeline (spec 8) -> review.json and contract.json in S3.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${aggregate_arn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "review_key.$": "$.Payload.aggregate.review_key",
+        "contract_key.$": "$.Payload.aggregate.contract_key",
+        "counts.$": "$.Payload.aggregate.counts",
+        "clean.$": "$.Payload.aggregate.clean"
+      },
+      "ResultPath": "$.aggregate",
+      "TimeoutSeconds": ${aggregate_timeout_s},
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Post"
+    },
+    "Post": {
+      "Type": "Task",
+      "Comment": "Outside the VPC. One review (idempotent by run marker), completes the check, resolves fixed threads.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${post_arn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "review_id.$": "$.Payload.post.review_id",
+        "status_line.$": "$.Payload.post.status_line"
+      },
+      "ResultPath": "$.post",
+      "TimeoutSeconds": ${post_timeout_s},
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": ["GitHubTransientError"],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "End": true
+    }
+  }
+}

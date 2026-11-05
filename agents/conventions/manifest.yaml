@@ -1,0 +1,18 @@
+# The conventions agent: violations of this team's own numbered rules (spec 7.3).
+name: conventions
+version: 0.9.0
+owner: "@conventions-agent-owner"
+summary: Violations of the repo's numbered conventions (conventions.md, C-01 …), each citing its rule
+aliases: [style]
+prefix: CNV
+priority: 40
+applies_to: {conventions_exist: true}
+languages: []          # any language; rules scope themselves with `Applies to:` globs
+models: {judge: sonnet, screen: haiku, verify: sonnet}
+budgets: {turns: 8, input_tokens: 100000, output_tokens: 6000, seconds: 240}
+tools: [read_file, grep, get_diff, get_conventions, list_dir]
+knowledge: [conventions]
+thresholds: {min_confidence: 0.8}
+max_inline: 4
+memory_mb: 1024
+timeout_s: 300

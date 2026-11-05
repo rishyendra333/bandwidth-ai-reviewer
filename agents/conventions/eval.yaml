@@ -1,0 +1,9 @@
+# Eval sets that gate the conventions agent (bandwidth-reviewer-evals) and its targets.
+# Opt-in until conventions exist for the repo and it passes `release` (spec 7).
+agent: conventions
+smoke: {set: smoke, reviewer: bwr-replay}          # recorded replies; pattern rules must fire, clean PRs stay quiet
+regression: {set: regression, reviewer: bwr, runs: 3}
+release: {set: release, reviewer: bwr, runs: 3}
+targets: {precision: 0.85, precision_lower_bound: 0.75, max_clean_noise: 0.1}
+# Cases need a conventions.md at the merge base (or a knowledge snapshot) and at least one PR that breaks a
+# listed rule, one that follows them all, and one that breaks a rule that is NOT listed (must stay silent).

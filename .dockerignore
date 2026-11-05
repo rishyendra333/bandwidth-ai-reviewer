@@ -1,0 +1,29 @@
+# Keep the build context small and free of secrets, local state and test fixtures.
+.git
+.github
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+.env
+.env.*
+**/*.pem
+.DS_Store
+
+# Not needed at runtime
+infra
+github-app
+docs
+tests
+agents/*/tests
+agents/*/eval
+agents/*/docs
+agents/*/run-log.json
+agents/*/uv.lock
+agents/*/Makefile
+**/eval/.cache
+**/failure.json
+build

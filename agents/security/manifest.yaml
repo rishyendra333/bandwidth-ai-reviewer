@@ -1,0 +1,19 @@
+# The security agent: four narrow rules, deterministic first (spec 7.1).
+name: security
+version: 1.0.0
+owner: "@security-agent-owner"
+summary: Hardcoded secrets, SQL built from strings, unsafe deserialization, endpoints missing the repo's auth check
+aliases: [sec]
+prefix: SEC
+priority: 10
+applies_to: {source_files_changed: true}
+languages: [python, typescript, javascript]
+models: {judge: sonnet, verify: sonnet, screen: haiku}
+budgets: {turns: 12, input_tokens: 120000, output_tokens: 8000, seconds: 300}
+tools: [read_file, grep, get_diff, get_symbol, get_callers, get_auth_pattern]
+knowledge: [repo_profile.auth_pattern]
+thresholds: {min_confidence: 0.85}
+max_inline: 4
+summary_only_rules: [security/endpoint-missing-auth]
+memory_mb: 1024
+timeout_s: 300

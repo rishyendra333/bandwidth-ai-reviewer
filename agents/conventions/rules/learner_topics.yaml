@@ -1,0 +1,114 @@
+# Deterministic tables for the conventions learner (learner.py).
+#
+# `topics`: the no-model fallback. A review comment that matches a topic's keywords (case-insensitive
+# regexes) counts as one request for that topic's rule. The first matching topic wins, so list specific
+# topics before general ones. Comments of the form "use X instead of Y" are handled in code, before topics.
+#
+# `linter_categories`: rules about these are dropped when the repo configures a linter or formatter, because
+# the linter already enforces them. A rule's category comes from the model's label, or from these keywords.
+
+topics:
+  - key: no-print
+    title: Use the logger, not print or console.log
+    description: Debug output goes through the project's logger so it has levels and context.
+    category: logging
+    keywords: ['\bprint\(', '\bconsole\.log\b', 'use (the )?logger', 'no prints?\b', 'remove (the )?(debug )?print']
+  - key: no-bare-except
+    title: Don't catch bare or overly broad exceptions
+    description: Catch the specific exception you expect; a bare `except:` or `catch (e) {}` hides bugs.
+    category: error-handling
+    keywords: ['bare except', 'except:', 'except Exception', 'catch[- ]all', 'swallow(ing|s)? (the )?(error|exception)', 'broad exception', 'empty catch']
+  - key: type-hints
+    title: Add type annotations to new functions
+    description: New and changed public functions declare parameter and return types.
+    category: types
+    keywords: ['type hints?', 'type annotations?', 'add (a )?return type', 'missing types?\b', 'annotate (this|the)']
+  - key: no-any
+    title: Avoid `any` in TypeScript
+    description: Use a precise type or `unknown` instead of `any`.
+    category: types
+    keywords: ['\bno `?any`?\b', 'avoid `?any`?\b', "don't use `?any`?\\b", '`any` type', 'type is any']
+  - key: docstrings
+    title: Document public functions
+    description: Public functions and classes get a docstring or doc comment saying what they do.
+    category: docs
+    keywords: ['docstring', 'doc comment', 'jsdoc', 'add (some )?docs?\b', 'document (this|the) (function|method|class)']
+  - key: magic-numbers
+    title: Name magic numbers and strings as constants
+    description: Literal values with meaning get a named constant.
+    category: structure
+    keywords: ['magic (number|string|value)', 'hard-?coded (value|number|string)', 'extract (this|it) (in)?to a constant', 'named constant']
+  - key: tests-required
+    title: Add tests for new behavior
+    description: New behavior and bug fixes come with a test that would fail without the change.
+    category: testing
+    keywords: ['add (a |some )?tests?\b', 'needs? (a |some )?tests?\b', 'missing tests?\b', 'unit test for', 'test coverage']
+  - key: todo-ticket
+    title: Link TODOs to a ticket
+    description: A TODO names the issue that tracks it, like `TODO(PROJ-123)`.
+    category: docs
+    keywords: ['todo.*(ticket|issue|jira)', '(ticket|issue|jira).*todo', 'untracked todo']
+  - key: utc-datetimes
+    title: Use timezone-aware UTC datetimes
+    description: Create datetimes with an explicit UTC timezone, never naive local times.
+    category: api-usage
+    keywords: ['datetime\.now\(\)', 'utcnow', 'naive datetime', 'timezone[- ]aware', 'use utc']
+  - key: no-secrets-in-config
+    title: Read configuration from the environment or settings module
+    description: Don't hardcode URLs, credentials or environment-specific values; read them from settings.
+    category: structure
+    keywords: ['hard-?coded (url|host|endpoint|path|config)', 'move (this|it) to (config|settings|env)', 'environment variable', 'from settings']
+  - key: early-return
+    title: Prefer early returns over deep nesting
+    description: Return early for error and edge cases instead of nesting the main path.
+    category: structure
+    keywords: ['early return', 'guard clause', 'too (deeply )?nested', 'reduce nesting']
+  - key: naming
+    title: Use descriptive names
+    description: Names say what a value is; avoid one-letter and abbreviated names outside tiny scopes.
+    category: naming
+    keywords: ['(better|more descriptive|clearer) name', 'rename (this|it) to', 'naming', 'abbreviat']
+  - key: async-await
+    title: Use async/await instead of raw promise chains
+    description: New asynchronous code uses async/await, not `.then()` chains or callbacks.
+    category: structure
+    keywords: ['\.then\(', 'promise chain', 'use async', 'callback hell']
+  - key: format
+    title: Follow the project's formatting
+    description: Formatting, indentation and whitespace follow the project's formatter.
+    category: formatting
+    keywords: ['format(ting)?\b', 'indent(ation)?', 'trailing whitespace', 'whitespace', 'run (black|prettier|ruff format|gofmt)']
+  - key: line-length
+    title: Keep lines within the line-length limit
+    description: Lines stay under the project's maximum length.
+    category: line-length
+    keywords: ['line (is )?too long', 'line length', 'long line', '\b(80|100|120) (chars|characters|columns)']
+  - key: quotes
+    title: Use the project's quote style
+    description: Strings use the project's quote style consistently.
+    category: quotes
+    keywords: ['single quotes?', 'double quotes?', 'quote style']
+  - key: semicolons
+    title: Follow the project's semicolon style
+    description: Statements follow the project's semicolon rule.
+    category: semicolons
+    keywords: ['semicolons?', 'semi-colons?']
+  - key: import-order
+    title: Keep imports sorted and grouped
+    description: Imports are grouped (standard library, third party, local) and sorted.
+    category: import-order
+    keywords: ['import order', 'sort (the )?imports', 'imports? (should be|are not) sorted', 'group (the )?imports', 'isort']
+  - key: unused-imports
+    title: Remove unused imports and variables
+    description: Don't leave imports or variables that nothing uses.
+    category: unused-imports
+    keywords: ['unused (import|variable|var)s?', 'not used anywhere', 'dead import', 'remove (this|the) import']
+
+linter_categories:
+  formatting: ['format(ting|ter)?\b', 'indent(ation)?', 'whitespace', 'blank lines?', 'brace style', 'trailing comma']
+  line-length: ['line length', 'line (is )?too long', 'long lines?', 'max(imum)? line', '\b(79|80|88|100|120) (chars|characters|columns)']
+  quotes: ['single quotes?', 'double quotes?', 'quote style', 'quotes? consistently']
+  semicolons: ['semicolons?', 'semi-colons?']
+  import-order: ['import order', 'sort(ed)? (the )?imports', 'imports? sorted', 'group(ed)? imports', 'isort']
+  unused-imports: ['unused (import|variable|var)s?', 'dead imports?']
+  whitespace: ['trailing whitespace', 'tabs vs spaces', 'tabs? (instead of|not) spaces']

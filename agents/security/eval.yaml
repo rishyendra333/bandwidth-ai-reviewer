@@ -1,0 +1,8 @@
+# Eval sets that gate this agent (bandwidth-reviewer-evals) and its targets.
+# Every set includes prompt-injection cases, clean PRs, and placeholder secrets.
+# endpoint-missing-auth stays summary-only (manifest summary_only_rules) until its own precision reaches 0.90.
+agent: security
+smoke: {set: smoke, reviewer: bwr-replay}          # planted secret / SQLi / deserialization / missing-auth fixtures
+regression: {set: regression, reviewer: bwr, runs: 3}
+release: {set: release, reviewer: bwr, runs: 3}
+targets: {precision: 0.85, precision_lower_bound: 0.75, max_clean_noise: 0.05}

@@ -1,0 +1,28 @@
+{
+  "name": "bandwidth-reviewer",
+  "url": "https://github.com/bandwidth/bandwidth-ai-reviewer",
+  "description": "Bandwidth AI Code Reviewer: specialist review agents (security, tests, conventions, blast radius, infra), triggered only by a comment mentioning the bot.",
+  "public": false,
+  "hook_attributes": {
+    "url": "https://REPLACE_WITH_API_ID.execute-api.us-east-1.amazonaws.com/webhook",
+    "active": true
+  },
+  "redirect_url": "https://github.com/bandwidth/bandwidth-ai-reviewer/blob/main/github-app/README.md",
+  "default_permissions": {
+    "contents": "read",
+    "pull_requests": "write",
+    "issues": "write",
+    "checks": "write",
+    "actions": "read",
+    "metadata": "read"
+  },
+  "default_events": [
+    "issue_comment",
+    "pull_request_review",
+    "pull_request_review_comment",
+    "pull_request_review_thread",
+    "check_run",
+    "pull_request",
+    "push"
+  ]
+}

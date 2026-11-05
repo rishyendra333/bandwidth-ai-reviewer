@@ -1,0 +1,8 @@
+# Eval sets that gate the tests agent (bandwidth-reviewer-evals) and its targets (spec 7.2, 11.6).
+# "This is untested" is almost always true, so the release gate also needs the pilot's thumbs-up rate.
+agent: tests
+smoke: {set: smoke, reviewer: bwr-replay}          # planted gaps: an untested new function, an untested branch, a tested change
+regression: {set: regression, reviewer: bwr, runs: 3}
+release: {set: release, reviewer: bwr, runs: 3}
+targets: {precision: 0.80, precision_lower_bound: 0.70, max_clean_noise: 0.1, max_inline_per_review: 1,
+          generated_test_lint_pass: 0.95, pilot_thumbs_up: 0.60}

@@ -1,47 +1,87 @@
 # Bandwidth AI Code Reviewer
 
-A GitHub App that reviews pull requests when someone comments `@bandwidth-reviewer review`. It only posts comments. It never blocks a merge, never rewrites a PR and never runs on its own. Five specialist agents do the reviewing: security, tests, conventions, blast radius, and infra (performance and cost). It runs on Bandwidth's AWS account, using Bedrock.
+A private GitHub App that reviews a pull request when someone with write access comments `@bandwidth-reviewer review`.
+- **What it does:** runs specialist agents on Amazon Bedrock in Bandwidth's own AWS account, and posts one review with inline comments.
+- **What it doesn't do:** run on its own, block a merge, approve or rewrite a PR.
 
-| Folder | What's in it | Status |
+| Agent | Catches | Aliases |
 | --- | --- | --- |
-| [`docs/`](docs/) | Production spec, 7-day plan, the review record behind them, and acceptance testing | Spec v3, reviewed |
-| [`agents/blast-radius/`](agents/blast-radius/) | The blast-radius agent: tree-sitter code graph, change detection, impact walk, rule checks and a Bedrock Converse loop | Working prototype, 69 tests |
-| `agents/<others>/`, the App, the AWS pipeline, Terraform | The rest of the product | Not built yet ([plan](docs/production-plan.md)) |
+| `security` | Hard-coded secrets, SQL built from strings, unsafe deserialization, endpoints missing the repo's auth check | `sec` |
+| `blast-radius` | Callers, importers, contract clients and config outside the diff that a change breaks | `impact` |
+| `tests` | New or changed logic that no test reaches, with a generated test for the most important gap | `test-gaps` |
+| `conventions` | Violations of the team's numbered conventions, learned from past reviews (`@bandwidth-reviewer learn`) | `style` |
+| `infra` | Terraform, CDK and CloudFormation changes that move cost; N+1 queries, missing pagination and timeouts, blocking calls | `perf`, `cost` |
+
+```text
+@bandwidth-reviewer review                   default agents (security, blast-radius)
+@bandwidth-reviewer review security tests    just these
+@bandwidth-reviewer review all               every enabled agent
+@bandwidth-reviewer review --full            review again; only new findings are posted
+@bandwidth-reviewer cancel | status | learn | help
+@bandwidth-reviewer dismiss wrong|wontfix    (reply on a finding)
+```
+
+## Try it now, with no keys
+
+```bash
+uv sync --group dev
+uv run python -m blast_radius grammars        # tree-sitter grammars, once
+uv run python scripts/demo.py                 # one PR through the whole pipeline: webhook → review posted
+uv run pytest -q                              # all tests, offline
+```
+
+`scripts/demo.py` runs the real handlers against moto (S3, DynamoDB, SQS) and a fake GitHub:
+
+```text
+ingress → dispatcher → Step Functions (simulated) → fetch → prepare → 5 agents → aggregate → post
+```
+
+It prints the status comment, the check run, the review summary and every inline comment. Without a key, agents post only their rule-based findings and say what didn't run.
+
+To review any local repo, run `bwr review`. It never posts:
+
+```bash
+uv run bwr review --repo-path ../blast-radius-demo --base origin/main --head origin/fixture/signature --all
+uv run bwr review ... --out review.json      # bwr.review/v1, the eval contract
+```
+
+With a Bedrock key set in your own terminal, see [docs/TESTING.md](docs/TESTING.md).
+
+## How it works
+
+```text
+GitHub ─► API Gateway ─► Ingress λ ─► SQS ─► Dispatcher λ ─► Step Functions
+            status comment + check run ◄─┘      Fetch → Prepare → Map(agent λ × N, Progress) → Aggregate → Post
+Agents run in a VPC with no internet; only the token broker can sign as the App (key in KMS).
+```
+
+| Folder | What's in it |
+| --- | --- |
+| [`agents/`](agents/) | One folder per agent: `manifest.yaml`, `prompt.md`, `agent.py`, `rules/`, `tests/`, `eval.yaml`, `README.md` |
+| [`src/bwr/`](src/bwr/) | Platform: schemas, run bundle, agent SDK (loop, judge, verify, tools, masking, record/replay), registry and router, findings pipeline and renderer, `bwr` CLI |
+| [`src/bwr/github/`](src/bwr/github/) | Webhook verification, commands, App auth (KMS signer), REST/GraphQL client, status comment, review posting |
+| [`src/bwr/aws/`](src/bwr/aws/) | The 14 Lambda handlers, DynamoDB/S3/AppConfig helpers, the token broker, and `local.py` (the offline pipeline) |
+| [`infra/`](infra/) | Terraform: modules for network, ingress, github, pipeline, agent, knowledge, data, observability and flags; `envs/dev` and `envs/prod`. One agent module per `agents/*/manifest.yaml` |
+| [`github-app/`](github-app/) | The App manifest: private, with only the permissions in spec 4.2 |
+| [`docs/`](docs/) | Spec, plan, review record, acceptance testing, and the guides below |
+
+## Guides
+
+| To | Read |
+| --- | --- |
+| Understand the design | [docs/production-spec.md](docs/production-spec.md) |
+| Test it yourself, with and without keys | [docs/TESTING.md](docs/TESTING.md) |
+| Install the App and deploy to AWS | [docs/INSTALL.md](docs/INSTALL.md), [infra/README.md](infra/README.md) |
+| Operate it: alarms, rollbacks, rotations | [docs/RUNBOOK.md](docs/RUNBOOK.md) |
+| Review security and data handling | [docs/SECURITY.md](docs/SECURITY.md) |
+| Add an agent | [docs/ADDING-AN-AGENT.md](docs/ADDING-AN-AGENT.md) |
+| See the Lambda and Step Functions contract | [docs/pipeline-contract.md](docs/pipeline-contract.md) |
 
 ## Related repos
 
 | Repo | Role |
 | --- | --- |
-| [bandwidth-reviewer-evals](https://github.com/rishyendra333/bandwidth-reviewer-evals) | The eval pipeline (657 cases, runner, LLM judge, release gate). Kept separate so the reviewer is never tuned on its own test data |
-| [blast-radius-demo](https://github.com/rishyendra333/blast-radius-demo) | A small mock messaging service, plus 13 `fixture/*` branches with planted blast-radius changes. The agent's fixture tests and the evals' smoke set run against it, and its PRs are where the live demo runs |
+| [bandwidth-reviewer-evals](https://github.com/rishyendra333/bandwidth-reviewer-evals) | The eval pipeline: 657 cases, the runner, an LLM judge and the release gate. It runs this product through `bwr review` (reviewers `bwr`, `bwr-replay`, `bwr-rules`). Kept separate so agents are never tuned on their own test data |
+| [blast-radius-demo](https://github.com/rishyendra333/blast-radius-demo) | A mock messaging service with 13 `fixture/*` PRs. The test bed for fixture tests, the evals' smoke set and the live demo |
 
-Clone all three into one folder. Each looks for the others there:
-
-```
-COMP 523/
-  bandwidth-ai-reviewer/      this repo
-  bandwidth-reviewer-evals/
-  blast-radius-demo/
-```
-
-## Start here
-
-| To | Read |
-| --- | --- |
-| Understand the product | [docs/production-spec.md](docs/production-spec.md) |
-| See the schedule to the Nov 13 handoff | [docs/production-plan.md](docs/production-plan.md) |
-| See why each design decision was made | [docs/production-spec-review.md](docs/production-spec-review.md) |
-| Run the blast-radius agent | [agents/blast-radius/README.md](agents/blast-radius/README.md) |
-| Measure a reviewer | bandwidth-reviewer-evals' README and RUNBOOK |
-
-No-key quickstart for the agent:
-
-```sh
-cd agents/blast-radius
-make setup       # uv sync and tree-sitter grammars
-make fixtures    # fetch the fixture branches into ../../../blast-radius-demo
-make test lint   # 69 tests, all offline
-make run FIXTURE=rounding FLAGS=--no-llm   # print a rules-only review of one fixture PR
-```
-
-To review a repo other than the sibling `blast-radius-demo`, set `BWR_REPO` to that repo's path.
+Clone all three into one folder. Each finds the others there.

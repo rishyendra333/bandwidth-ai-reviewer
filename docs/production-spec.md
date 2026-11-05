@@ -352,7 +352,7 @@ No `contents: write`: the bot never writes to a repo.
 
 | Caller (broker alias) | Permissions on its token |
 | --- | --- |
-| Dispatcher | pull_requests: read (head SHA, PR state), issues: write (status comment), checks: write |
+| Dispatcher | pull_requests: write (head SHA and PR state; `dismiss` replies in the review thread and resolves it), issues: write (status comment), checks: write |
 | Fetch | contents: read, pull_requests: read, actions: read |
 | Progress | issues: write, checks: write |
 | Post | pull_requests: write, issues: write, checks: write |

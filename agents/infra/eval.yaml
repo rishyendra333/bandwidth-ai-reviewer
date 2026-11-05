@@ -1,0 +1,13 @@
+# Eval sets that gate this agent (bandwidth-reviewer-evals) and its targets.
+# Opt-in until it passes the gate (spec 7). Cost findings are deterministic; the perf rules carry the risk.
+agent: infra
+smoke: {set: smoke, reviewer: bwr-replay}          # planted Terraform/CDK changes + perf fixtures, recorded replies
+regression: {set: regression, reviewer: bwr, runs: 3}
+release: {set: release, reviewer: bwr, runs: 3}
+targets: {precision: 0.80, precision_lower_bound: 0.70, max_clean_noise: 0.1}
+rules:
+  infra/resource-change: {recall: 0.95}                        # parsing facts: should almost never miss
+  infra/n-plus-one-query: {precision: 0.75}
+  infra/missing-pagination: {precision: 0.75}
+  infra/missing-timeout: {precision: 0.80}
+  infra/blocking-call-in-request-path: {precision: 0.80}

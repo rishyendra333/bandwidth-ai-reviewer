@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/bandwidth/bandwidth-ai-reviewer/infra/schemas/manifest.schema.json",
+  "title": "Agent manifest (agents/<name>/manifest.yaml)",
+  "description": "Mirrors bwr.models.AgentManifest (src/bwr/models.py; extra keys forbidden). Manifests drive Terraform and IAM (spec 4.5), so CI validates every manifest against this schema. memory_mb and timeout_s are additionally bounded by Lambda's limits; keep timeout_s below the Map Agent task TimeoutSeconds (330 by default).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "owner", "summary", "prefix"],
+  "properties": {
+    "name": {
+      "description": "Agent name; Terraform keys the agent module by it and names the function bwr-<env>-agent-<name>.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,30}$"
+    },
+    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "owner": {"type": "string", "minLength": 1},
+    "summary": {"type": "string"},
+    "aliases": {"type": "array", "items": {"type": "string"}},
+    "prefix": {"description": "Finding ID prefix (SEC -> SEC-1).", "type": "string", "pattern": "^[A-Z]{2,4}$"},
+    "priority": {"type": "integer"},
+    "applies_to": {"type": "object"},
+    "languages": {"type": "array", "items": {"type": "string"}},
+    "models": {
+      "description": "Role -> model alias (sonnet | haiku | <model id>).",
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "budgets": {
+      "type": "object",
+      "properties": {
+        "turns": {"type": "integer"},
+        "input_tokens": {"type": "integer"},
+        "output_tokens": {"type": "integer"},
+        "seconds": {"type": "integer"}
+      }
+    },
+    "tools": {"type": "array", "items": {"type": "string"}},
+    "knowledge": {"type": "array", "items": {"type": "string"}},
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": {"type": "number"}
+    },
+    "max_inline": {"type": "integer"},
+    "summary_only_rules": {"type": "array", "items": {"type": "string"}},
+    "memory_mb": {"description": "Lambda memory (128-10240 MB).", "type": "integer", "minimum": 128, "maximum": 10240},
+    "timeout_s": {"description": "Lambda timeout (1-900 s).", "type": "integer", "minimum": 1, "maximum": 900}
+  }
+}

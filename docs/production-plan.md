@@ -2,6 +2,24 @@
 
 Nov 4, 2026 · Status: v3, revised after /autoplan · Spec: [production-spec.md](production-spec.md) · Evals: [bandwidth-reviewer-evals](https://github.com/rishyendra333/bandwidth-reviewer-evals) · **Handoff: Fri Nov 13, 2026**
 
+> **Status, Nov 5 (day 1):** the code is built, ahead of this schedule:
+> - the platform and agent SDK
+> - all five agents
+> - the findings pipeline and renderer
+> - the GitHub App layer and all 14 Lambda handlers
+> - Terraform for dev and prod (validate and Checkov pass)
+> - the container image, CI and deploy workflows
+> - an offline end-to-end pipeline (`scripts/demo.py`)
+>
+> All of it is tested offline, with no AWS account or model key. What's left needs access:
+> - Bedrock models and quotas
+> - a deploy into a dev account
+> - live evals: dry-run, regression, judge audit, calibrate and release
+> - recorded transcripts for the smoke tier
+> - the pilot
+>
+> The days below still apply to those steps. The build tasks in them are done; use the days to verify against real accounts and tune with real model output.
+
 ## What we're building
 
 A deployed, measured v1 of the full reviewer, handed to Bandwidth on Nov 13. That's 7 working days for a team of 5, each running Claude Code sessions in parallel. v1 is:

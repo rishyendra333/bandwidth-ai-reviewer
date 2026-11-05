@@ -1,0 +1,18 @@
+# The blast-radius agent: code outside the diff that this PR can break (spec 7.4).
+name: blast-radius
+version: 1.2.0
+owner: "@blast-radius-agent-owner"
+summary: Callers, importers, contract clients and config outside the diff that a changed symbol breaks
+aliases: [impact]
+prefix: BR
+priority: 20
+applies_to: {symbol_or_contract_changed: true}
+languages: [python, typescript, javascript, go, java, ruby, rust, csharp]
+models: {judge: sonnet, screen: haiku, verify: sonnet}
+budgets: {turns: 10, input_tokens: 150000, output_tokens: 8000, seconds: 300}
+tools: [read_file, grep, get_diff, get_symbol, get_callers, find_references, find_tests, get_contract]
+knowledge: [code_graph, contracts]
+thresholds: {min_confidence: 0.75}
+max_inline: 4
+memory_mb: 3008
+timeout_s: 300
