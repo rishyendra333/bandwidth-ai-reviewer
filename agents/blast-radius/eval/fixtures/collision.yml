@@ -1,0 +1,8 @@
+branch: fixture/collision
+notes: sms.send returns True instead of a message ID. notify.py uses the ID; digest.py calls a different `send` (email).
+expected:
+  - symbol: app/sms.py:send
+    change: [behavior]
+    affected: ["app/notify.py:notify_low_balance"]
+must_not_flag: [app/email.py:send]
+max_inline: 1

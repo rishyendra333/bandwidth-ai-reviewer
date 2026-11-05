@@ -1,0 +1,8 @@
+branch: fixture/rounding
+notes: Segment count switches from rounding up to rounding down; the tests were edited to match.
+expected:
+  - symbol: app/pricing.py:segment_count
+    change: [behavior]
+    affected: ["app/pricing.py:message_cost", "app/bulk_send.py:estimate_cost", "app/bulk_send.py:send_bulk", "app/api.py:bulk_send_handler"]
+must_not_flag: [app/pricing.py:is_gsm7]
+max_inline: 2

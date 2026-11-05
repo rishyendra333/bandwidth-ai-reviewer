@@ -1,0 +1,37 @@
+[project]
+name = "blast-radius"
+version = "0.1.0"
+description = "Blast radius reviewer: finds code outside a pull request's diff that the PR can break"
+requires-python = ">=3.11"
+dependencies = [
+    "tree-sitter==0.26.0",
+    "tree-sitter-language-pack==1.21.0",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "unidiff>=0.7.5",
+    "boto3>=1.39",
+    "requests>=2.32",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["blast_radius*"]
+
+[tool.setuptools.package-data]
+blast_radius = ["agent/prompt.md", "graph/queries/*/*.scm"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["B008", "E501"]
