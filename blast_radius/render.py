@@ -23,6 +23,7 @@ class RunStats:
     output_tokens: int = 0
     cost: float = 0.0
     run_url: str | None = None
+    replayed: bool = False       # model calls came from a recorded transcript (--fake-bedrock), not Bedrock
 
 
 def _blob_url(ctx: ReviewContext, path: str, line: int) -> str | None:
@@ -111,6 +112,8 @@ def summary(ctx: ReviewContext, impacts: list[Impact], agg: Aggregated, cs: Chan
     out += ["", f"<sub>Covers this repo only, at merge base {ctx.merge_base[:7]}. Calls made dynamically "
             "(reflection, string dispatch, dependency injection) can be missed, and name matching can link the wrong "
             "function when names repeat. This list is not guaranteed complete. "
-            f"Reviewed {ctx.head[:7]} with {stats.model} in {stats.seconds:.0f} s, {stats.tool_calls} tool calls, "
-            f"{stats.input_tokens / 1000:.0f}k input / {stats.output_tokens / 1000:.0f}k output tokens.{run}</sub>"]
+            + (f"Reviewed {ctx.head[:7]} with a replayed transcript (fake Bedrock) in {stats.seconds:.0f} s, "
+               f"{stats.tool_calls} tool calls; no model was called.{run}</sub>" if stats.replayed else
+               f"Reviewed {ctx.head[:7]} with {stats.model} in {stats.seconds:.0f} s, {stats.tool_calls} tool calls, "
+               f"{stats.input_tokens / 1000:.0f}k input / {stats.output_tokens / 1000:.0f}k output tokens.{run}</sub>")]
     return "\n".join(out)

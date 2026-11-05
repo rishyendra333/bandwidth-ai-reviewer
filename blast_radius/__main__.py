@@ -140,10 +140,17 @@ def cmd_run(args) -> None:
         except GitError as e:
             ref = args.head if "`" + args.head + "`" in str(e) else args.base
             fail("ref_not_found", ref=ref)
-        try:
-            merge_base = git.merge_base(base, head)
-        except GitError:
-            fail("no_merge_base", base=args.base)
+        if args.merge_base:
+            # Given explicitly (e.g. by the eval runner, which fetches only the commits it needs).
+            try:
+                merge_base = git.resolve(args.merge_base)
+            except GitError:
+                fail("ref_not_found", ref=args.merge_base)
+        else:
+            try:
+                merge_base = git.merge_base(base, head)
+            except GitError:
+                fail("no_merge_base", base=args.base)
 
     client = None if model_id.lower() == "none" else model_client(args)
     from .pipeline import review
@@ -304,6 +311,7 @@ def cmd_doctor(args) -> None:
     if model_id.lower() == "none":
         print("ℹ️  model is `none`: skipping AWS checks")
     else:
+        have_creds = True
         if os.environ.get("AWS_BEARER_TOKEN_BEDROCK"):
             # A Bedrock API key only works for Bedrock, so STS can't confirm it; the model check below does.
             print("ℹ️  using AWS_BEARER_TOKEN_BEDROCK (Bedrock API key)")
@@ -313,8 +321,13 @@ def cmd_doctor(args) -> None:
                 ident = boto3.client("sts").get_caller_identity()
                 check(f"AWS credentials ({ident['Arn']})", True)
             except Exception as e:  # botocore NoCredentialsError, ClientError
+                have_creds = type(e).__name__ != "NoCredentialsError"
                 check("AWS credentials", False, f"{type(e).__name__}: set AWS_PROFILE, or AWS_BEARER_TOKEN_BEDROCK, "
                       "or AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY")
+        if not have_creds:
+            # Without any credentials the model check can only fail, and its "access denied" text would mislead.
+            print(f"⏭️  Bedrock model {model_id}: skipped: no AWS credentials")
+            sys.exit(0 if ok else 1)
         try:
             from .agent.bedrock import BedrockClient
             resp = BedrockClient().converse(
@@ -372,6 +385,8 @@ def main(argv=None) -> None:
     common(p)
     p.add_argument("--base", default="main")
     p.add_argument("--head", default="HEAD")
+    p.add_argument("--merge-base", help="use this commit as the merge base instead of computing it "
+                   "(for shallow clones that lack the shared history)")
     p.add_argument("--pr", type=int, help="review a GitHub PR (needs GITHUB_TOKEN)")
     p.add_argument("--repo", help="owner/name (default: $GITHUB_REPOSITORY)")
     p.add_argument("--repo-path", help="path to the git repo (default: current repo)")

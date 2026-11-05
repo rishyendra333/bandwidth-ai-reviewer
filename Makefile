@@ -32,6 +32,7 @@ help:
 	@echo "make doctor                    check tools, grammars, AWS credentials and Bedrock model access"
 	@echo "make fixtures                  fetch the fixture/* branches from origin"
 	@echo "make test                      unit + fixture tests (no AWS needed)"
+	@echo "make lint                      ruff check"
 	@echo "make run FIXTURE=rounding      print the review for main..fixture/rounding (never posts)"
 	@echo "    LLM=0                      rules + impact summary only"
 	@echo "    BEDROCK=fake               replay tests/transcripts/<FIXTURE>.json instead of Bedrock"

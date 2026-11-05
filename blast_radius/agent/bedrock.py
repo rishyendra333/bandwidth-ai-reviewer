@@ -95,7 +95,9 @@ class RecordingClient:
 
 
 def load_transcript(path: str | Path) -> FakeClient:
-    return FakeClient(json.loads(Path(path).read_text()))
+    client = FakeClient(json.loads(Path(path).read_text()))
+    client.replayed = True   # the review footer says so instead of naming a model and token counts
+    return client
 
 
 # ---------- helpers for writing scripted responses in tests ----------

@@ -101,6 +101,7 @@ def review(git: Git, cfg: Config, repo: str, base: str, head: str, model_client:
         output_tokens=agent_res.output_tokens if agent_res else 0,
         cost=agent_res.cost if agent_res else 0.0,
         run_url=run_url,
+        replayed=bool(agent_res and getattr(model_client, "replayed", False)),
     )
     text_only_langs = sorted({p.rsplit(".", 1)[-1] for p in idx.text_only if "." in p})
     from .globs import match

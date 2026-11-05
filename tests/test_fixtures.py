@@ -79,3 +79,20 @@ def test_agent_path_with_scripted_transcript(repo_root, cfg):
     assert r.comments and r.comments[0]["path"] == "app/pricing.py" and "BR-1" in r.comments[0]["body"]
     tool_texts = [m for req in client.requests for m in req["messages"] if m["role"] == "user"]
     assert any("send_bulk" in str(m) for m in tool_texts), "get_callers returned the call chain to the model"
+
+
+def test_run_accepts_explicit_merge_base(repo_root, tmp_path):
+    """The eval runner fetches only the commits it needs and passes --merge-base instead of history."""
+    import subprocess
+    import sys
+    if not has_ref("fixture/rounding"):
+        pytest.skip("fixture/rounding not fetched (run `make fixtures`)")
+    git = Git(repo_root)
+    mb = git.merge_base(git.resolve("main"), git.resolve("fixture/rounding"))
+    log = tmp_path / "run.json"
+    out = subprocess.run([sys.executable, "-m", "blast_radius", "run", "--no-llm", "--workers", "0",
+                          "--repo-path", str(repo_root), "--base", "main", "--head", "fixture/rounding",
+                          "--merge-base", mb, "--log", str(log)], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    data = json.loads(log.read_text())
+    assert "posted" in data and "inline" in data["posted"]
