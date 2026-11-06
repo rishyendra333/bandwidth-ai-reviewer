@@ -15,7 +15,7 @@ Four levels. Each one adds one thing you need:
 
 ```bash
 cd bandwidth-ai-reviewer
-uv sync --group dev && uv run python -m blast_radius grammars
+uv sync --group dev && uv run bwr grammars
 uv run pytest -q                       # every suite: platform, five agents, AWS handlers (moto), GitHub (fake)
 uv run python scripts/demo.py          # one PR through the whole pipeline; prints what GitHub would show
 uv run bwr review --repo-path ../blast-radius-demo --base origin/main --head origin/fixture/signature --all

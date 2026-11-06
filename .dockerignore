@@ -19,11 +19,5 @@ github-app
 docs
 tests
 agents/*/tests
-agents/*/eval
-agents/*/docs
-agents/*/run-log.json
-agents/*/uv.lock
-agents/*/Makefile
-**/eval/.cache
 **/failure.json
 build

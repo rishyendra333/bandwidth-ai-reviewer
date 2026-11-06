@@ -16,10 +16,11 @@
       "uniqueItems": true
     },
     "default_agents": {
-      "description": "Agents that run when a command names none.",
-      "type": "array",
-      "items": {"$ref": "#/definitions/agent_name"},
-      "uniqueItems": true
+      "description": "Agents that run when a command names none: \"all\" (every enabled agent whose applies_to passes) or a list.",
+      "oneOf": [
+        {"const": "all"},
+        {"type": "array", "items": {"$ref": "#/definitions/agent_name"}, "uniqueItems": true}
+      ]
     },
     "paused_agents": {
       "description": "Per-agent kill switch.",

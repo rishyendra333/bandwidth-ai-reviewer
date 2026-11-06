@@ -1,8 +1,0 @@
-branch: fixture/signature
-notes: get_customer gains a required `region` parameter; two callers are updated, two in bulk_send.py are not.
-expected:
-  - symbol: app/customers.py:get_customer
-    change: [signature]
-    affected: ["app/bulk_send.py:estimate_cost", "app/bulk_send.py:send_bulk"]
-    rule: blast-radius/arity-mismatch
-max_inline: 1

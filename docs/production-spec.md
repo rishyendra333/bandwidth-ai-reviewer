@@ -56,11 +56,10 @@ Nov 4, 2026 · Status: v3, revised after /autoplan with strategy, engineering, d
 | Cost per review | Measured in the first benchmark; starting target median < $0.25 | Reset from pilot data | Bedrock usage per run |
 | Reliability | ≥ 99% of requests end in a review or a clear failure message | Same | Run records, the finalizer |
 
-**Default agents.**
-- The default set (what a bare `review` runs) is an AppConfig flag. A repo's config can narrow it.
-- An agent joins the default set only after it passes the `release` (holdout) gate. That gate runs on the frozen code, so the set is decided at the end of the plan, not during tuning.
-- Until then the agent is opt-in, and `review tests` always works.
-- The expectation for v1 is that **security and blast-radius** start in the default set.
+**Every agent is equal.** There is no main agent. All five go through the same SDK, the same findings pipeline, the same CI checks and the same eval gates, and none outranks another when findings are ranked or capped.
+- A bare `review` runs **every enabled agent whose `applies_to` passes**. The default set is the AppConfig flag `default_agents`, which is `"all"` unless the platform team narrows it. A repo's config can narrow it further.
+- The orchestrator is plain code, not a model: the router picks agents from the command, the config and each agent's `applies_to`, and Step Functions runs them in parallel. Agents that don't apply cost nothing.
+- An agent that fails its `release` gate is paused (`paused_agents`) until it passes, the same rule for every agent.
 
 ## 3. User experience
 
@@ -83,10 +82,10 @@ Only people with write access can run commands.
 
 | Command | What it does |
 | --- | --- |
-| `@bandwidth-reviewer review` | Runs the default agents that apply to this PR |
+| `@bandwidth-reviewer review` | Runs every enabled agent that applies to this PR |
 | `@bandwidth-reviewer review security` | Runs one agent |
 | `@bandwidth-reviewer review security tests` | Runs the named agents. Unknown names are reported, and the valid ones still run |
-| `@bandwidth-reviewer review all` | Runs every enabled agent, including opt-in ones. On a commit that was already reviewed, it runs only the agents that haven't run yet |
+| `@bandwidth-reviewer review all` | Runs every enabled agent, even if the platform team narrowed the default set. On a commit that was already reviewed, it runs only the agents that haven't run yet |
 | `@bandwidth-reviewer review --full` | Reviews again even if this commit and these agents were already reviewed. Every review analyzes the whole PR; only findings not already posted, resolved or dismissed are posted |
 | `@bandwidth-reviewer cancel` | Stops the running review for this PR |
 | `@bandwidth-reviewer status` | Setup status, config in effect (and the PR's config change, validated), agent versions, last review |
@@ -533,7 +532,7 @@ class Agent(Protocol):
 - **Registry:** `agents/*/manifest.yaml`, validated in CI. Terraform creates one function per manifest (4.5).
 - **Router** (plain code, in the Dispatcher and Prepare) picks the agents in this order:
   1. The agents named in the command (`all` means every enabled agent).
-  2. Otherwise, the default set from AppConfig, narrowed by the repo config's `agents.default` if set.
+  2. Otherwise, the default set from AppConfig (`all` unless narrowed), narrowed by the repo config's `agents.default` if set. Agents are ordered by name; none goes first.
   3. Minus agents disabled in config or paused in AppConfig.
   4. Minus agents whose `applies_to` is false. These are listed as "Not run" with the reason.
 
@@ -564,8 +563,8 @@ Target: one afternoon to a first eval run.
 2. Fill in `manifest.yaml`, `prompt.md` and `candidates()`.
 3. Run it locally: `bwr review --repo-path . --base main --head my-branch --agents <name>`. `--merge-base` is computed when omitted, and `--out` is optional; without it, the rendered review is printed.
 4. Add its eval set, then run `evals run --reviewer bwr --set regression --agent <name>`.
-5. Open a PR. CI runs the tests, recorded-model tests and the gate. After merge, the agent deploys opt-in, outside the default set.
-6. Turn on `shadow`. Add it to the AppConfig default set once it passes the `release` gate.
+5. Open a PR. CI runs the same checks it runs for every agent: lint, unit tests, recorded-model tests and its fixture PRs. After merge, the agent deploys in `shadow`.
+6. Once it passes the `release` gate, move `live`; from then on a bare `review` runs it like every other agent.
 
 ## 6. Code knowledge
 
@@ -600,13 +599,15 @@ v1 uses no embeddings: review needs exact facts, which the graph answers.
 
 Every agent follows one recipe: **candidates → judge → verify → filter.**
 
-| Agent | Applies when | v1 default |
-| --- | --- | --- |
-| security | Any source file changed | Expected to pass the gate |
-| tests | Non-test source changed | Opt-in until it passes the gate and the pilot's 👍 rate |
-| conventions | Conventions exist for the repo | Opt-in until conventions exist and it passes the gate |
-| blast-radius | A symbol's signature or behavior changed, or a contract file changed | Expected to pass the gate |
-| infra | IaC changed, or AWS SDK or database calls appear in changed functions | Opt-in until it passes the gate |
+| Agent | Applies when |
+| --- | --- |
+| blast-radius | A symbol's signature or behavior changed, or a contract file changed |
+| conventions | Conventions exist for the repo |
+| infra | IaC changed, or AWS SDK or database calls appear in changed functions |
+| security | Any source file changed |
+| tests | Non-test source changed |
+
+All five run by default whenever they apply (section 2).
 
 ### 7.1 Security (narrow)
 
@@ -640,7 +641,7 @@ Every agent follows one recipe: **candidates → judge → verify → filter.**
   - **At most 1 inline comment** per review: the most important untested function, or one that another agent also flagged.
   - The rest go in the summary, with the test code inside `<details>`.
   - Without coverage data, only functions that no test reaches can go inline.
-  - The gate for joining the default set includes the pilot's 👍 rate, because "this is untested" is almost always *true*, even when nobody wants the comment.
+  - Its `release` gate includes the pilot's 👍 rate, because "this is untested" is almost always *true*, even when nobody wants the comment.
 
 ### 7.3 Conventions (learner + reviewer)
 
@@ -694,7 +695,7 @@ The Aggregate step turns every agent's raw findings into one review. Each stage 
 | 5 | Suppress | Already posted on this PR, dismissed in this repo, or already reported by a configured linter | `suppressed` |
 | 6 | **Group and dedupe** | Same root cause → one finding listing the affected locations. Same line and same issue → one finding naming both agents. Same line and different issues → one comment with sections | `merged` |
 | 7 | Anchor | Inline only if the line is on the RIGHT side of a hunk in GitHub's patch (and `start_line` is in the same hunk). Otherwise it snaps to the changed line that causes it, or goes to the summary. Files without a patch are summary-only | `moved_to_summary` |
-| 8 | Rank | Severity (critical 4, high 3, medium 2, low 1) × confidence × agent priority (security first) | |
+| 8 | Rank | Severity (critical 4, high 3, medium 2, low 1) × confidence. No agent outranks another; ties go to deterministic findings, then file and line | |
 | 9 | Cap | 10 inline in total; 4 per agent, 3 per file, 1 for tests. **Critical and high findings are exempt** from the per-agent and per-file caps, and any high finding that can't go inline is listed in the visible part of the summary | `capped` |
 | 10 | **Payload lint** | Suggestions and test code: size cap; covers only the commented lines; no URLs; no new imports except the repo's own modules and its test framework (for generated tests); no `exec`/`eval`/`subprocess`/shell calls; no encoded blobs; gitleaks and Semgrep pass. Failures become plain text "Possible fix", or are dropped | `payload_rejected` |
 | 11 | Render and sanitize | Rendered from structured fields with the templates in 3.4. Escape `@`, `#123` and `org/repo#123` references, and bare URLs outside code. Links only to permalinks in this repo. Redact token-like strings. Add the hidden run marker | |
@@ -720,7 +721,7 @@ The config file is `.github/bandwidth-reviewer.yml`, read from the **default bra
 ```yaml
 version: 1
 agents:
-  default: [security, blast-radius]          # optional: narrows the AppConfig default set for this repo
+  default: [security, tests]                 # optional: narrows the default set (every agent) for this repo
   security:     {enabled: true, min_confidence: 0.90, public_routes: ["GET /health"]}
   tests:        {coverage_artifact: "coverage.xml"}
   conventions:  {file: .github/bandwidth-reviewer/conventions.md, learn_from_last_n_prs: 200}
@@ -838,7 +839,7 @@ A person confirms each candidate before it joins a set.
 1. **PR:** tests, recorded-model tests, and `evals gate` on `regression`: no significant drop in catches, no significant rise in wrong findings, targets met.
 2. **Shadow:** the new version runs on the `shadow` alias for real reviews. Its findings are logged, not posted.
 3. **Live:** `live` moves to the new version once the `release` set passes on frozen code. Any agent can be rolled back by moving the alias, which takes seconds.
-4. **Default:** the agent is added to the AppConfig default set after the release gate, and, for tests, after the pilot's 👍 rate.
+4. **Default:** a live agent runs on every bare `review` that it applies to. If it later fails a gate, it's paused until it passes again.
 
 ## 12. Operations
 

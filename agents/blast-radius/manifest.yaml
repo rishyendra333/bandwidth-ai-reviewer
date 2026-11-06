@@ -5,7 +5,6 @@ owner: "@blast-radius-agent-owner"
 summary: Callers, importers, contract clients and config outside the diff that a changed symbol breaks
 aliases: [impact]
 prefix: BR
-priority: 20
 applies_to: {symbol_or_contract_changed: true}
 languages: [python, typescript, javascript, go, java, ruby, rust, csharp]
 models: {judge: sonnet, screen: haiku, verify: sonnet}

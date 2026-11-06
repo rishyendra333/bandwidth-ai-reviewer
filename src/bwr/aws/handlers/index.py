@@ -11,9 +11,9 @@ from ..deps import Deps, get_deps
 
 
 def handler(event, context=None, deps: Deps | None = None):
-    from blast_radius.config import Config
-    from blast_radius.gitio import Git
-    from blast_radius.graph.build import build_graph
+    from ...code.defaults import DEFAULT_TEST_GLOBS, ignores
+    from ...code.gitio import Git
+    from ...code.graph.build import build_graph
 
     deps = deps or get_deps()
     s = deps.settings
@@ -23,9 +23,8 @@ def handler(event, context=None, deps: Deps | None = None):
     try:
         s3u.untar(s3u.get_bytes(deps.s3, s.runs_bucket, event.get("raw_key") or s3u.raw_key(repo, sha)), work / "git")
         git = Git(work / "git")
-        cfg = Config()
         out = work / "graph.sqlite"
-        graph, idx = build_graph(git, sha, repo, cfg.all_ignores, cfg.test_globs, [], out=out, workers=0)
+        graph, idx = build_graph(git, sha, repo, ignores(), DEFAULT_TEST_GLOBS, [], out=out, workers=0)
         try:
             graph.db.close()
         except Exception:   # noqa: BLE001

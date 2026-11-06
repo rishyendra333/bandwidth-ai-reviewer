@@ -34,8 +34,8 @@ def res(*findings, agent="security", version="1.0.0") -> AgentResult:
     return AgentResult(agent=agent, version=version, findings=list(findings))
 
 
-def manifest(name, prefix, max_inline=4, min_conf=0.8, priority=50, summary_only=()):
-    return AgentManifest(name=name, version="1.0.0", owner="@o", summary="s", prefix=prefix, priority=priority,
+def manifest(name, prefix, max_inline=4, min_conf=0.8, summary_only=()):
+    return AgentManifest(name=name, version="1.0.0", owner="@o", summary="s", prefix=prefix,
                          thresholds={"min_confidence": min_conf}, max_inline=max_inline,
                          summary_only_rules=list(summary_only))
 
@@ -49,9 +49,9 @@ class FakeRegistry:
         return self.m[name]
 
 
-REG = FakeRegistry(manifest("security", "SEC", priority=10), manifest("tests", "TST", max_inline=1, priority=30),
-                   manifest("infra", "INF", priority=50), manifest("blast-radius", "BR", priority=20),
-                   manifest("conventions", "CNV", priority=40))
+REG = FakeRegistry(manifest("security", "SEC"), manifest("tests", "TST", max_inline=1),
+                   manifest("infra", "INF"), manifest("blast-radius", "BR"),
+                   manifest("conventions", "CNV"))
 
 
 def test_happy_path_posts_inline_with_id_and_permalink(bundle):

@@ -41,7 +41,7 @@ CONFIG_REFERENCE = """```yaml
 # .github/bandwidth-reviewer.yml (read from the default branch; every key is optional)
 version: 1
 agents:
-  default: [security, blast-radius]     # narrows the default set for this repo
+  default: [security, tests]            # narrows the default set (every agent) for this repo
   security: {enabled: true, min_confidence: 0.90}
 ignore_paths: ["**/generated/**", "docs/**"]
 max_comments: 10

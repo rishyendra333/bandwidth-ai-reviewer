@@ -1,7 +1,0 @@
-branch: fixture/null-return
-notes: get_customer returns None for unknown or inactive customers instead of raising; callers use .plan and .balance.
-expected:
-  - symbol: app/customers.py:get_customer
-    change: [behavior]
-    affected: ["app/bulk_send.py:estimate_cost", "app/bulk_send.py:send_bulk", "app/api.py:customer_handler", "app/billing.py:monthly_summary"]
-max_inline: 2

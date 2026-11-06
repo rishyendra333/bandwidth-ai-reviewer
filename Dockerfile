@@ -42,17 +42,15 @@ ENV UV_PROJECT_ENVIRONMENT=/var/task/.venv \
 
 WORKDIR /var/task
 
-# Dependencies first (cached until uv.lock changes). blast-radius is a uv workspace member, so its pyproject is
-# needed to resolve the workspace.
+# Dependencies first (cached until uv.lock changes).
 COPY pyproject.toml uv.lock ./
-COPY agents/blast-radius/pyproject.toml agents/blast-radius/pyproject.toml
 RUN uv sync --frozen --no-dev --no-install-workspace --no-editable
 
 # The project and the agents (manifests, prompts, rules, agent code; tests and evals are excluded by .dockerignore).
 COPY src/ src/
 COPY agents/ agents/
 RUN uv sync --frozen --no-dev --no-editable \
-    && rm -rf /usr/local/bin/uv build src/*.egg-info agents/*/build agents/*/*.egg-info
+    && rm -rf /usr/local/bin/uv build src/*.egg-info
 
 # The Lambda bootstrap runs /var/lang/bin/python3.12 directly; PYTHONPATH points it at the project environment.
 # (PATH only matters for build steps and debugging.)
@@ -64,7 +62,7 @@ ENV PATH=/var/task/.venv/bin:${PATH} \
 # Tree-sitter grammars are fetched and checksum-verified at build time, so no Lambda ever downloads at runtime
 # (code-parsing functions have no internet route anyway).
 RUN mkdir -p /opt/bwr/grammars \
-    && python -m blast_radius grammars \
+    && python -m bwr.cli grammars \
     && chmod -R a+rX /opt/bwr
 
 COPY --from=appconfig-extension / /opt/

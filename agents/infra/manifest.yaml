@@ -5,7 +5,6 @@ owner: "@infra-agent-owner"
 summary: Terraform/CDK/CloudFormation resource changes that move cost, plus N+1 queries, missing pagination, missing timeouts and blocking calls on request paths
 aliases: [perf, cost]
 prefix: INF
-priority: 50
 applies_to: {iac_changed: true, aws_db_or_http_calls_in_changed_functions: true}
 languages: [python, typescript, javascript, hcl]
 models: {judge: sonnet, screen: haiku, verify: sonnet}

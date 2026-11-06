@@ -16,7 +16,7 @@ from .models import SEVERITY_RANK, AgentSettings, RepoConfig
 
 CONFIG_PATH = ".github/bandwidth-reviewer.yml"
 TOP_KEYS = {"version", "agents", "ignore_paths", "max_comments", "min_severity", "log_prompts", "model",
-            "reviewers"}   # `model` and `reviewers` are the blast-radius prototype's keys; accepted, not used here
+            "reviewers"}   # older files: `reviewers.<agent>` is read as `agents.<agent>`; `model` is ignored
 AGENT_COMMON = {"enabled", "min_confidence"}
 
 
@@ -52,6 +52,12 @@ def parse_config(text: str | None, known_agents: set[str] | None = None, source:
         return RepoConfig()
     if not isinstance(data, dict):
         return RepoConfig(problems=[f"`{source}`: expected a mapping at the top level, so defaults are used"])
+
+    legacy = data.get("reviewers")
+    if isinstance(legacy, dict):
+        agents = data.get("agents") if isinstance(data.get("agents"), dict) else {}
+        data = {k: v for k, v in data.items() if k != "reviewers"}
+        data["agents"] = {**legacy, **agents}
 
     out: dict[str, Any] = {}
     for key, value in data.items():

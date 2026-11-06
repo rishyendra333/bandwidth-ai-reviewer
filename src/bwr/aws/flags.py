@@ -14,7 +14,7 @@ import urllib.request
 
 log = logging.getLogger("bwr.flags")
 
-DEFAULTS = {"kill_switch": False, "paused_orgs": [], "default_agents": ["security", "blast-radius"],
+DEFAULTS = {"kill_switch": False, "paused_orgs": [], "default_agents": "all",
             "paused_agents": [], "shadow_agents": [],
             "quotas": {"per_user_daily": 30, "per_repo_daily": 100, "per_org_daily": 1000}}
 CACHE_S = 30
@@ -32,6 +32,9 @@ def merge(raw: dict | None) -> dict:
     for k, v in raw.items():
         if k == "quotas" and isinstance(v, dict):
             out["quotas"].update({q: int(n) for q, n in v.items() if isinstance(n, (int, float))})
+        elif k == "default_agents":
+            if v == "all" or (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                out[k] = v
         elif k in DEFAULTS and type(v) is type(DEFAULTS[k]):
             out[k] = v
     return out

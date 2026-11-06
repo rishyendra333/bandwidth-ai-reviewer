@@ -5,7 +5,6 @@ owner: "@conventions-agent-owner"
 summary: Violations of the repo's numbered conventions (conventions.md, C-01 …), each citing its rule
 aliases: [style]
 prefix: CNV
-priority: 40
 applies_to: {conventions_exist: true}
 languages: []          # any language; rules scope themselves with `Applies to:` globs
 models: {judge: sonnet, screen: haiku, verify: sonnet}

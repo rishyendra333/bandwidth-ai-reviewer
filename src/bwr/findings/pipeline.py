@@ -63,7 +63,7 @@ def fingerprint(f: Finding, snippet: str = "") -> str:
 
 
 def _glob_match(path: str, globs: list[str]) -> bool:
-    from blast_radius.globs import match
+    from ..code.globs import match
     return match(path, globs)
 
 
@@ -86,10 +86,6 @@ class _Ctx:
         floor = m.min_confidence if m else 0.8
         cfg = self.ctx.config.for_agent(agent).min_confidence
         return max(floor, cfg) if cfg is not None else floor   # config can only raise it
-
-    def priority(self, agent: str) -> int:
-        m = self.manifests.get(agent)
-        return m.priority if m else 50
 
     def max_inline(self, agent: str) -> int:
         m = self.manifests.get(agent)
@@ -261,7 +257,7 @@ def _stage_group(p: _Ctx, findings: list[Finding]) -> list[Finding]:
     # same line: same issue → one finding naming both agents; different issues → one comment with sections
     by_line: dict[tuple, Finding] = {}
     final: list[Finding] = []
-    for f in sorted(out, key=lambda f: (-f.rank, p.priority(f.agent), -f.confidence)):
+    for f in sorted(out, key=lambda f: (-f.rank, -f.confidence, not f.deterministic, f.fingerprint)):
         k = (f.file, f.line)
         prev = by_line.get(k)
         if prev is None:
@@ -315,7 +311,8 @@ def _stage_anchor(p: _Ctx, findings: list[Finding]) -> list[Finding]:
 
 
 def _score(p: _Ctx, f: Finding) -> tuple:
-    return (-(f.rank * f.confidence), p.priority(f.agent), f.file, f.line)
+    # severity × confidence only: no agent outranks another. Ties: deterministic first, then position.
+    return (-(f.rank * f.confidence), not f.deterministic, f.file, f.line, f.fingerprint)
 
 
 def _stage_cap(p: _Ctx, findings: list[Finding]) -> list[Finding]:

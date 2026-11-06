@@ -5,7 +5,6 @@ owner: "@security-agent-owner"
 summary: Hardcoded secrets, SQL built from strings, unsafe deserialization, endpoints missing the repo's auth check
 aliases: [sec]
 prefix: SEC
-priority: 10
 applies_to: {source_files_changed: true}
 languages: [python, typescript, javascript]
 models: {judge: sonnet, verify: sonnet, screen: haiku}

@@ -183,7 +183,6 @@ class AgentManifest(BaseModel):
     summary: str
     aliases: list[str] = []
     prefix: str = Field(pattern=r"^[A-Z]{2,4}$")  # finding ID prefix: "SEC" → SEC-1
-    priority: int = 50                             # rank tiebreak; security first (lower = earlier)
     applies_to: dict[str, Any] = {}
     languages: list[str] = []
     models: dict[str, str] = {}                    # role → model alias (sonnet | haiku | <model id>)

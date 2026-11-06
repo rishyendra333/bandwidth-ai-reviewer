@@ -9,8 +9,6 @@ from __future__ import annotations
 from ..models import AgentResult, Finding, ReviewContext
 from .sanitize import inline_code, sanitize
 
-AGENT_LABEL = {"security": "Security", "tests": "Tests", "conventions": "Conventions", "blast-radius": "Blast radius",
-               "infra": "Infra"}
 SEV_WORD = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
 VISIBLE_WORDS = 120
 FOOTER = "<sub>👍/👎 · reply `@bandwidth-reviewer dismiss wrong` or `dismiss wontfix`</sub>"
@@ -18,7 +16,8 @@ HELP_LINK = "`@bandwidth-reviewer help`"
 
 
 def label(agent: str) -> str:
-    return AGENT_LABEL.get(agent, agent.replace("-", " ").capitalize())
+    """Display name from the agent's folder name ("blast-radius" → "Blast radius"); no agent is special-cased."""
+    return agent.replace("-", " ").capitalize()
 
 
 def _lang(path: str) -> str:

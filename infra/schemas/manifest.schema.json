@@ -17,7 +17,6 @@
     "summary": {"type": "string"},
     "aliases": {"type": "array", "items": {"type": "string"}},
     "prefix": {"description": "Finding ID prefix (SEC -> SEC-1).", "type": "string", "pattern": "^[A-Z]{2,4}$"},
-    "priority": {"type": "integer"},
     "applies_to": {"type": "object"},
     "languages": {"type": "array", "items": {"type": "string"}},
     "models": {

@@ -5,7 +5,6 @@ owner: "@tests-agent-owner"
 summary: New or changed functions and branches that no test reaches, with a generated test for the most important gap
 aliases: [test-gaps]
 prefix: TST
-priority: 30
 applies_to: {non_test_source_changed: true}
 languages: [python, typescript, javascript, go]
 models: {judge: sonnet, screen: haiku, verify: sonnet}

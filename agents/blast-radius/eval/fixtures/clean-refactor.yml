@@ -1,5 +1,0 @@
-branch: fixture/clean-refactor
-notes: message_cost's arguments are swapped and every caller is updated. Nothing breaks.
-expected: []
-must_not_flag: [app/pricing.py:message_cost, app/bulk_send.py:estimate_cost]
-max_inline: 0

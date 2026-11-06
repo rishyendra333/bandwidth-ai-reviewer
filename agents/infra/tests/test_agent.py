@@ -16,7 +16,7 @@ TF_HEAD = {"main.tf": 'resource "aws_instance" "web" {\n  instance_type = "t3.sm
 def test_manifest_and_aliases():
     reg = load_registry(only=["infra"])
     m = reg.manifest("infra")
-    assert (m.version, m.prefix, m.priority, m.max_inline, m.min_confidence) == ("0.9.0", "INF", 50, 4, 0.8)
+    assert (m.version, m.prefix, m.max_inline, m.min_confidence) == ("0.9.0", "INF", 4, 0.8)
     assert m.models == {"judge": "sonnet", "screen": "haiku", "verify": "sonnet"}
     assert m.tools == ["read_file", "grep", "get_diff", "get_symbol", "get_callers"]
     assert reg.resolve("perf") == "infra" and reg.resolve("cost") == "infra"

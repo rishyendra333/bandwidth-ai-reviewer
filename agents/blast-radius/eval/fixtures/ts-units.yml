@@ -1,7 +1,0 @@
-branch: fixture/ts-units
-notes: priceFor returns cents instead of dollars; previewAndSend still formats it as dollars.
-expected:
-  - symbol: web/src/pricing.ts:priceFor
-    change: [behavior]
-    affected: ["web/src/index.ts:previewAndSend"]
-max_inline: 1

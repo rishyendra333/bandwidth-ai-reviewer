@@ -11,7 +11,8 @@ dependencies = [
     "unidiff>=0.7.5",
     "python-hcl2>=7.0",
     "cryptography>=43",
-    "blast-radius",
+    "tree-sitter==0.26.0",
+    "tree-sitter-language-pack==1.21.0",
 ]
 
 [project.optional-dependencies]
@@ -22,12 +23,6 @@ bwr = "bwr.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6", "jsonschema>=4.23", "moto[s3,dynamodb,sqs,kms,secretsmanager,stepfunctions]>=5.0"]
-
-[tool.uv.workspace]
-members = ["agents/blast-radius"]
-
-[tool.uv.sources]
-blast-radius = { workspace = true }
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -41,7 +36,7 @@ include = ["bwr*"]
 bwr = ["schemas/*.json", "sdk/*.md"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "agents/security/tests", "agents/tests/tests", "agents/conventions/tests", "agents/infra/tests"]
+testpaths = ["tests", "agents/blast-radius/tests", "agents/security/tests", "agents/tests/tests", "agents/conventions/tests", "agents/infra/tests"]
 addopts = "--import-mode=importlib"
 
 [tool.ruff]

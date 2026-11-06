@@ -78,7 +78,6 @@ Then add its eval set and run `evals run --reviewer bwr --set regression --agent
 
 ## 5. Ship it
 
-1. Open a PR. CI runs the tests, the recorded-model tests and `evals gate` on `regression`.
-2. After merge, the agent deploys opt-in, outside the default set.
-3. Turn on its AppConfig `shadow` flag. It runs on real reviews, and its findings are logged, not posted.
-4. After it passes the `release` gate, add it to the AppConfig `default_agents`.
+1. Open a PR. CI runs the same checks it runs for every agent (`.github/workflows/ci.yml`, job `agent`): lint, unit tests, and the agent's fixture PRs from the smoke set. Add the agent's name to that job's matrix, add fixture PRs to blast-radius-demo, and add their cases to bandwidth-reviewer-evals.
+2. Until it passes its `release` gate, keep it in AppConfig `paused_agents` and turn on its `shadow` flag: it runs on real reviews, and its findings are logged, not posted.
+3. After it passes, remove it from `paused_agents`. A bare `review` then runs it whenever it applies, like every other agent.

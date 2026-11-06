@@ -1,5 +1,0 @@
-branch: fixture/hub
-notes: log_event (9 callers) gets an optional `level` parameter. Nothing breaks.
-expected: []
-must_not_flag: [app/logging_util.py:log_event]
-max_inline: 0

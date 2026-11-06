@@ -3,7 +3,7 @@
 Registry: `agents/*/manifest.yaml`, each with an `agent.py` defining `class Agent(BaseAgent)`.
 Router order:
   1. the agents named in the command (`all` = every enabled agent)
-  2. otherwise the default set (AppConfig), narrowed by the repo config's `agents.default`
+  2. otherwise the default set (AppConfig; `all` by default), narrowed by the repo config's `agents.default`
   3. minus agents disabled in config or paused in AppConfig
   4. minus agents whose applies_to is false ("Not run", with the reason)
 """
@@ -23,7 +23,7 @@ from .agent import BaseAgent
 from .models import AgentManifest, RepoConfig
 
 AGENTS_DIR = Path(os.environ.get("BWR_AGENTS_DIR", Path(__file__).resolve().parents[2] / "agents"))
-DEFAULT_SET = ["security", "blast-radius"]   # spec 2: expected v1 default; the live value is an AppConfig flag
+DEFAULT_SET = "all"   # every enabled agent whose applies_to passes; the live value is the AppConfig flag
 
 
 class RegistryError(ValueError):
@@ -37,7 +37,7 @@ class Registry:
 
     @property
     def names(self) -> list[str]:
-        return sorted(self.agents, key=lambda n: (self.agents[n].manifest.priority, n))
+        return sorted(self.agents)   # every agent is equal: no agent ranks or runs ahead of another
 
     def resolve(self, name: str) -> str | None:
         n = name.strip().lower()
@@ -107,7 +107,7 @@ class Route:
     unknown: dict[str, str | None] = field(default_factory=dict)  # name typed → suggestion
 
 
-def route(reg: Registry, requested: list[str] | None, config: RepoConfig, default_set: list[str] | None = None,
+def route(reg: Registry, requested: list[str] | None, config: RepoConfig, default_set: list[str] | str | None = None,
           paused: set[str] | None = None, run_all: bool = False) -> Route:
     """Pick agents before applies_to. Call `apply_applicability` once the context exists."""
     paused = paused or set()
@@ -123,7 +123,8 @@ def route(reg: Registry, requested: list[str] | None, config: RepoConfig, defaul
             elif r not in chosen:
                 chosen.append(r)
     else:
-        base = [a for a in (default_set or DEFAULT_SET) if a in reg.agents]
+        ds = default_set or DEFAULT_SET
+        base = list(reg.names) if ds == "all" else [a for a in ds if a in reg.agents]
         if config.default_agents is not None:
             base = [a for a in base if a in config.default_agents] or [
                 a for a in config.default_agents if a in reg.agents]
@@ -136,7 +137,7 @@ def route(reg: Registry, requested: list[str] | None, config: RepoConfig, defaul
             out.not_run[name] = "paused by the platform team"
         else:
             out.selected.append(name)
-    out.selected.sort(key=lambda n: (reg.agents[n].manifest.priority, n))
+    out.selected.sort()
     return out
 
 

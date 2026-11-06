@@ -1,6 +1,6 @@
 # infra agent (performance and cost)
 
-Spec 7.5. Opt-in (`@bandwidth-reviewer review infra`, aliases `perf`, `cost`) until it passes the gate.
+Spec 7.5. Aliases `perf`, `cost`. Runs on every `review` it applies to, like every agent.
 
 **Applies when** a `.tf` / `.tfvars` file changed, a CDK source changed (`cdk.json` in the repo and the file
 imports `aws-cdk-lib` / `aws_cdk`), a CloudFormation/SAM template changed (`AWSTemplateFormatVersion` or

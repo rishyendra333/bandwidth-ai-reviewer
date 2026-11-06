@@ -200,7 +200,7 @@ class ToolBox:
         return "\n\n".join(out)
 
     def _t_get_callers(self, symbol: str, depth: int = 1) -> str:
-        from blast_radius.graph.walk import walk_callers
+        from ..code.graph.walk import walk_callers
         g = self._graph()
         rows = g.find(symbol)
         if not rows:
@@ -234,7 +234,7 @@ class ToolBox:
         return "code references:\n" + ("\n".join(refs) or "none") + "\n\ntext matches:\n" + ("\n".join(text_hits) or "none")
 
     def _t_find_tests(self, symbol: str) -> str:
-        from blast_radius.graph.walk import walk_callers
+        from ..code.graph.walk import walk_callers
         g = self._graph()
         rows = g.find(symbol)
         if not rows:

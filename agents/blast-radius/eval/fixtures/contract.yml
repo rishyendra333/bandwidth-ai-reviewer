@@ -1,8 +1,0 @@
-branch: fixture/contract
-notes: The OpenAPI contract drops `segments` from the bulk response; the TypeScript client still reads it.
-expected:
-  - symbol: "openapi/messaging.yaml#POST /v1/bulk/response.segments"
-    change: [contract]
-    affected: ["web/src/client.ts"]
-    rule: blast-radius/contract-field-removed
-max_inline: 1

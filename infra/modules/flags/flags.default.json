@@ -1,7 +1,7 @@
 {
   "kill_switch": false,
   "paused_orgs": [],
-  "default_agents": ["security", "blast-radius"],
+  "default_agents": "all",
   "paused_agents": [],
   "shadow_agents": [],
   "quotas": {"per_user_daily": 30, "per_repo_daily": 100, "per_org_daily": 1000}

@@ -18,7 +18,7 @@ STATUS = {"A": "added", "M": "modified", "D": "removed", "R": "renamed"}
 
 
 def language_of(path: str) -> str | None:
-    from blast_radius.graph.languages import language_for
+    from .code.graph.languages import language_for
     try:
         return language_for(path, b"")
     except Exception:   # noqa: BLE001
@@ -27,11 +27,11 @@ def language_of(path: str) -> str | None:
 
 def build_diff(bundle: Bundle) -> tuple[dict[str, FileDiff], Limits]:
     """FileDiffs with RIGHT-side commentable lines, capped at the largest 150 files / 5,000 changed lines."""
-    br = bundle.br_context()
+    dc = bundle.diff_context()
     limits = Limits()
     files: dict[str, FileDiff] = {}
     size: dict[str, int] = {}
-    for path, fd in br.files.items():
+    for path, fd in dc.files.items():
         size[path] = len(fd.added) + len(fd.removed_base)
         has_patch = bool(fd.hunks)
         data_side = "base" if fd.status == "D" else "head"
@@ -62,12 +62,11 @@ def build_diff(bundle: Bundle) -> tuple[dict[str, FileDiff], Limits]:
 
 def changed_symbols(bundle: Bundle) -> list[ChangedSymbol]:
     """Functions, methods and types whose signature or body changed (tree-sitter, base vs head)."""
-    from blast_radius.changes import detect_changes
-    from blast_radius.config import Config
-    cfg = Config()
+    from .code.changes import detect_changes
+    from .code.defaults import DEFAULT_CONTRACTS, DEFAULT_TEST_GLOBS, ignores
     try:
-        cs = detect_changes(bundle.git, bundle.br_context(), bundle.ctx.repo, cfg.all_ignores, cfg.test_globs,
-                            cfg.br.contract_globs)
+        cs = detect_changes(bundle.git, bundle.diff_context(), bundle.ctx.repo, ignores(), DEFAULT_TEST_GLOBS,
+                            DEFAULT_CONTRACTS)
     except Exception as e:   # noqa: BLE001 - symbol detection is best effort; agents fall back to the diff
         bundle.ctx.limits.notes.append(f"Changed-symbol detection failed ({type(e).__name__}); agents used the diff.")
         return []
@@ -84,7 +83,7 @@ def prepare(repo_path: str | Path, base: str, head: str, merge_base: str | None 
             pr: int | None = None, title: str = "", body: str = "", author: str | None = None,
             config_path: str | None = None, run_id: str | None = None, known_agents: set[str] | None = None,
             html_url: str | None = None) -> Bundle:
-    from blast_radius.gitio import Git
+    from .code.gitio import Git
     git = Git(repo_path)
     base_sha, head_sha = git.resolve(base), git.resolve(head)
     mb = git.resolve(merge_base) if merge_base else git.merge_base(base_sha, head_sha)

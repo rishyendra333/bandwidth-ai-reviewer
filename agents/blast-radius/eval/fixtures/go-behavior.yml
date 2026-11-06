@@ -1,7 +1,0 @@
-branch: fixture/go-behavior
-notes: Allow() now returns nil when a key is over its limit, so BulkHandler never rejects anyone.
-expected:
-  - symbol: gateway/limiter.go:Allow
-    change: [behavior]
-    affected: ["gateway/handler.go:BulkHandler"]
-max_inline: 1

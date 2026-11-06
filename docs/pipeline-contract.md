@@ -58,11 +58,11 @@ Set by Terraform. Handlers read them through `bwr.aws.settings.Settings`.
 ## Runtime flags (AppConfig, JSON)
 
 ```json
-{"kill_switch": false, "paused_orgs": [], "default_agents": ["security", "blast-radius"],
+{"kill_switch": false, "paused_orgs": [], "default_agents": "all",
  "paused_agents": [], "shadow_agents": [], "quotas": {"per_user_daily": 30, "per_repo_daily": 100, "per_org_daily": 1000}}
 ```
 
-Without the extension (tests, local), `bwr.aws.flags` returns these defaults.
+`default_agents` is `"all"` (every enabled agent whose `applies_to` passes) or a list of agent names. Without the extension (tests, local), `bwr.aws.flags` returns these defaults.
 
 ## Data in S3 (spec 4.4)
 

@@ -19,8 +19,7 @@ import threading
 from pathlib import Path
 from typing import Literal
 
-from blast_radius.gitio import MAX_FILE_BYTES, Git, GitError, decode, is_binary
-
+from .code.gitio import MAX_FILE_BYTES, Git, GitError, decode, is_binary
 from .models import ReviewContext
 
 Side = Literal["head", "base"]
@@ -38,7 +37,7 @@ class Bundle:
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self._text: dict[tuple[str, str], str | None] = {}
         self._graph = None
-        self._br_ctx = None
+        self._diff_ctx = None
 
     @property
     def git(self) -> Git:
@@ -124,17 +123,15 @@ class Bundle:
 
     # ---------- shared knowledge ----------
 
-    def br_context(self):
-        """The blast-radius package's own ReviewContext for this diff (it shares the git parsing code)."""
+    def diff_context(self):
+        """The parsed diff (`bwr.code.diff.DiffContext`): hunks, added and commentable lines per file."""
         with self._lock:
-            return self._br_context()
-
-    def _br_context(self):
-        if self._br_ctx is None:
-            from blast_radius.context import build_context
-            c = self.ctx
-            self._br_ctx = build_context(self.git, c.repo, c.base, c.head, c.merge_base, c.title, c.body, c.pr)
-        return self._br_ctx
+            if self._diff_ctx is None:
+                from .code.diff import build_diff_context
+                c = self.ctx
+                self._diff_ctx = build_diff_context(self.git, c.repo, c.base, c.head, c.merge_base, c.title,
+                                                    c.body, c.pr)
+            return self._diff_ctx
 
     def graph(self, ignore: list[str] | None = None, test_globs: list[str] | None = None,
               entry_globs: list[str] | None = None):
@@ -144,11 +141,10 @@ class Bundle:
 
     def _build_graph(self, ignore, test_globs, entry_globs):
         if self._graph is None:
-            from blast_radius.config import Config
-            from blast_radius.graph.build import build_graph
-            cfg = Config()
-            self._graph = build_graph(self.git, self.ctx.head, self.ctx.repo, ignore or cfg.all_ignores,
-                                      test_globs or cfg.test_globs, entry_globs or [], workers=0)
+            from .code.defaults import DEFAULT_TEST_GLOBS, ignores
+            from .code.graph.build import build_graph
+            self._graph = build_graph(self.git, self.ctx.head, self.ctx.repo, ignore or ignores(self.ctx.config.ignore_paths),
+                                      test_globs or DEFAULT_TEST_GLOBS, entry_globs or [], workers=0)
         return self._graph
 
     # ---------- persistence ----------

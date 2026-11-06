@@ -1,7 +1,7 @@
 # tests agent (test gaps)
 
-Flags new or changed logic that no test exercises (spec 7.2). It is opt-in until it passes the gate *and* the
-pilot's thumbs-up rate. "This is untested" is nearly always true, even when nobody wants the comment.
+Flags new or changed logic that no test exercises (spec 7.2). Its release gate includes the pilot's thumbs-up
+rate, because "this is untested" is nearly always true, even when nobody wants the comment.
 
 ## What it catches
 

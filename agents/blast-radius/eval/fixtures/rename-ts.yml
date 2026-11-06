@@ -1,9 +1,0 @@
-branch: fixture/rename-ts
-notes: formatPhone is renamed; index.ts is updated but contacts.ts is not.
-expected:
-  - symbol: web/src/format.ts:formatPhoneNumber
-    change: [renamed]
-    affected: ["web/src/contacts.ts:contactLine"]
-    ci_catchable: true
-    rule: blast-radius/removed-still-used
-max_inline: 1

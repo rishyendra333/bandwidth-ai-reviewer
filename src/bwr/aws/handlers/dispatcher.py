@@ -234,7 +234,8 @@ def _status(gh, t: Trigger, reg, deps: Deps) -> str:
     last = store.pr_record(t.repo, t.pr, "LAST")
     if last and isinstance(last.get("agents"), list):
         last["agents"] = st.join_agents(last["agents"])
-    body = st.status_report(setup, deps.flags().get("default_agents") or [], reg, last,
+    default = deps.flags().get("default_agents") or "all"
+    body = st.status_report(setup, list(reg.names) if default == "all" else default, reg, last,
                             store.active_runs(t.repo, t.pr))
     reply(gh, t, body)
     return "status"

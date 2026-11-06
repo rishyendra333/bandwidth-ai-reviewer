@@ -40,9 +40,16 @@ def cmd_review(args) -> int:
                      title=args.title or "", body=args.body or "", config_path=args.config,
                      known_agents=set(reg.names))
     try:
-        requested = _split(args.agents)
+        requested, run_all = _split(args.agents), args.all
+        if args.comment_body:
+            from .github.commands import parse_command
+            cmd = parse_command(args.comment_body, registry=reg)
+            if cmd is None or cmd.kind != "review":
+                print("The comment isn't a review command; nothing to do.", file=sys.stderr)
+                return 0
+            requested, run_all = requested or cmd.agents, run_all or cmd.run_all
         default = _split(os.environ.get("BWR_DEFAULT_AGENTS")) or None
-        rt = route(reg, requested or None, bundle.ctx.config, default_set=default, run_all=args.all)
+        rt = route(reg, requested or None, bundle.ctx.config, default_set=default, run_all=run_all)
         rt = apply_applicability(reg, rt, bundle.ctx, bundle)
         bundle.ctx.agents = rt.selected
         if args.no_model:
@@ -64,8 +71,35 @@ def cmd_review(args) -> int:
                 print(f"\n---\n### Inline comment on `{where}`\n\n{c.body}")
         else:
             print(f"{review.status_line} ({review.status}). Wrote {args.out}", file=sys.stderr)
+        if args.post:
+            _post(args, bundle, review, rt.selected)
     finally:
         bundle.close()
+    return 0
+
+
+def _post(args, bundle, review, agents: list[str]) -> None:
+    """Post the review to a PR with a token (the Actions demo path; the App posts from the Post Lambda)."""
+    from .github.client import GitHub
+    from .github.post import post_review
+    token = os.environ.get("GITHUB_TOKEN")
+    if not (token and args.pr and args.repo != "local/repo"):
+        raise SystemExit("error: --post needs --repo owner/name, --pr N and GITHUB_TOKEN")
+    res = post_review(GitHub(token), args.repo, args.pr, review, bundle.ctx.run_id, bundle.ctx.head,
+                      agents_ran=agents, resolve_threads=False)
+    print(f"Posted: {res.html_url or res.review_id}", file=sys.stderr)
+
+
+def cmd_grammars(args) -> int:
+    import tree_sitter_language_pack as pack
+
+    from .code.graph.languages import PREFETCH
+    try:
+        pack.download(args.languages or PREFETCH)
+    except Exception as e:   # noqa: BLE001 - network or checksum errors from the language pack
+        print(f"Grammar download failed: {e}\nRetry with: uv run bwr grammars", file=sys.stderr)
+        return 1
+    print(f"Grammars ready in {pack.cache_dir()}: {', '.join(sorted(pack.downloaded_languages()))}")
     return 0
 
 
@@ -92,7 +126,7 @@ def cmd_doctor(args) -> int:
         line(True, "tree-sitter grammars are available")
     except Exception as e:   # noqa: BLE001
         line(False, f"tree-sitter grammars: {type(e).__name__}",
-             "uv run python -m blast_radius grammars (run at install time; Lambdas never download)")
+             "uv run bwr grammars (run at install time; Lambdas never download)")
     has = ClientFactory.has_credentials()
     if not has and not args.live:
         print("➖ Bedrock credentials: none in this environment (fine for replay, no-model runs and tests)")
@@ -202,7 +236,7 @@ def cmd_new_agent(args) -> int:
     prefix = "".join(w[0] for w in name.split("-")).upper()[:4].ljust(2, "X")
     (folder / "manifest.yaml").write_text(
         f"name: {name}\nversion: 0.1.0\nowner: \"@{name}-agent-owner\"\nsummary: What this agent catches\n"
-        f"prefix: {prefix}\npriority: 60\napplies_to: {{source_files_changed: true}}\nlanguages: [python, typescript]\n"
+        f"prefix: {prefix}\napplies_to: {{source_files_changed: true}}\nlanguages: [python, typescript]\n"
         "models: {judge: sonnet, verify: sonnet, screen: haiku}\n"
         "budgets: {turns: 10, input_tokens: 120000, output_tokens: 8000, seconds: 300}\n"
         "tools: [read_file, grep, get_diff]\nthresholds: {min_confidence: 0.8}\nmax_inline: 4\n")
@@ -240,12 +274,17 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--replay", help="answer model calls from recordings in this folder (no AWS)")
     r.add_argument("--record", help="save live model responses to this folder")
     r.add_argument("--no-model", action="store_true", help="rules only")
+    r.add_argument("--comment-body", help="pick agents from an `@bandwidth-reviewer review ...` comment")
+    r.add_argument("--post", action="store_true", help="post the review to --pr in --repo (needs GITHUB_TOKEN)")
     r.add_argument("--serial", action="store_true", help="run agents one at a time")
     r.set_defaults(fn=cmd_review)
 
     d = sub.add_parser("doctor", help="check tools, agents, grammars, credentials and model access")
     d.add_argument("--live", action="store_true", help="also call each configured Bedrock model once")
     d.set_defaults(fn=cmd_doctor)
+    g = sub.add_parser("grammars", help="download the tree-sitter grammars (once, at install or image build time)")
+    g.add_argument("languages", nargs="*")
+    g.set_defaults(fn=cmd_grammars)
     sub.add_parser("validate", help="validate every agent folder and manifest").set_defaults(fn=cmd_validate)
     sub.add_parser("agents", help="list agents").set_defaults(fn=cmd_agents)
     n = sub.add_parser("new-agent", help="create agents/<name> from the template")
@@ -258,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 130
     except Exception as e:   # noqa: BLE001 - one line, not a traceback
-        from blast_radius.gitio import GitError
+        from .code.gitio import GitError
         from .registry import RegistryError
         if isinstance(e, GitError | RegistryError | FileNotFoundError):
             print(f"error: {e}", file=sys.stderr)

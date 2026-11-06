@@ -22,7 +22,8 @@ def test_flags_from_extension_merge_and_cache():
     f = flags.get_flags(s, fetch=fetch, now=100.0)
     assert urls == ["http://localhost:2772/applications/a/environments/e/configurations/p"]
     assert f["kill_switch"] is True and f["quotas"]["per_user_daily"] == 5 and f["quotas"]["per_repo_daily"] == 100
-    assert f["default_agents"] == ["security", "blast-radius"] and "x" not in f
+    assert f["default_agents"] == "all" and "x" not in f
+    assert flags.merge({"default_agents": ["security"]})["default_agents"] == ["security"]
     flags.get_flags(s, fetch=fetch, now=110.0)
     assert len(urls) == 1                       # cached
     flags.get_flags(s, fetch=lambda u: (_ for _ in ()).throw(OSError("down")), now=200.0)

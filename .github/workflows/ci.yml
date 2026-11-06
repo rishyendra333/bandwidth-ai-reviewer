@@ -1,11 +1,14 @@
 name: CI
 
-# No model calls and no AWS. Platform, agent and AWS-handler tests (moto + a fake GitHub), lint, agent
-# validation, and the blast-radius prototype suite with its rule-only fixture tests.
+# No model calls and no AWS.
+#   platform  the shared code (SDK, code graph, findings pipeline, GitHub and AWS layers), lint, agent validation
+#   agent     the same checks for every agent, one matrix job each: lint, unit tests, and its fixture PRs from
+#             the smoke set (rules only), gated against the saved baseline with no lost catches
 #
 # Secret (optional):
-#   DEMO_REPO_TOKEN  read-only Contents access to rishyendra333/blast-radius-demo, which holds the fixture/*
-#                    branches. Without it the 17 fixture tests skip and the other tests still run.
+#   FIXTURES_TOKEN  read-only Contents access to rishyendra333/blast-radius-demo (the fixture/* branches) and
+#                   rishyendra333/bandwidth-reviewer-evals (the cases and baselines). Without it the fixture
+#                   step skips and says so; unit tests still run.
 #
 # Actions are pinned to commit SHAs; the tag each SHA came from is in the comment next to it.
 on:
@@ -17,7 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  product:
+  platform:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -32,41 +35,63 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --frozen --group dev
-      - run: uv run python -m blast_radius grammars
+      - run: uv run bwr grammars
       - run: uv run bwr validate
-      - run: uv run --group dev ruff check src tests agents/security agents/tests agents/conventions agents/infra agents/blast-radius/agent.py
-      - run: uv run --group dev pytest -q
+      - run: uv run --group dev ruff check src tests scripts
+      - run: uv run --group dev pytest -q tests
 
-  blast-radius:
+  agent:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [blast-radius, conventions, infra, security, tests]
     env:
-      HAS_DEMO: ${{ secrets.DEMO_REPO_TOKEN != '' }}
-    defaults:
-      run:
-        working-directory: bandwidth-ai-reviewer/agents/blast-radius
+      HAS_FIXTURES: ${{ secrets.FIXTURES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           path: bandwidth-ai-reviewer
           persist-credentials: false
-      - name: Check out blast-radius-demo (fixture branches) next to this repo
-        if: env.HAS_DEMO == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
-        with:
-          repository: rishyendra333/blast-radius-demo
-          token: ${{ secrets.DEMO_REPO_TOKEN }}
-          path: blast-radius-demo
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Local main branch for the fixture tests
-        if: env.HAS_DEMO == 'true'
-        working-directory: blast-radius-demo
-        run: git show-ref --verify --quiet refs/heads/main || git branch main origin/main
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
         with:
           python-version: "3.12"
-      - run: uv sync --frozen --group dev
-      - run: uv run python -m blast_radius grammars
-      - run: uv run --group dev ruff check blast_radius tests eval
-      - run: uv run --group dev pytest -q -rs
+      - name: Lint and unit tests
+        working-directory: bandwidth-ai-reviewer
+        run: |
+          uv sync --frozen --group dev
+          uv run bwr grammars
+          uv run --group dev ruff check agents/${{ matrix.agent }}
+          uv run --group dev pytest -q agents/${{ matrix.agent }}/tests
+      - name: Check out the fixture PRs (blast-radius-demo)
+        if: env.HAS_FIXTURES == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: rishyendra333/blast-radius-demo
+          token: ${{ secrets.FIXTURES_TOKEN }}
+          path: blast-radius-demo
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the eval cases (bandwidth-reviewer-evals)
+        if: env.HAS_FIXTURES == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: rishyendra333/bandwidth-reviewer-evals
+          token: ${{ secrets.FIXTURES_TOKEN }}
+          path: bandwidth-reviewer-evals
+          persist-credentials: false
+      - name: Fixture PRs, rules only, gated against the baseline
+        if: env.HAS_FIXTURES == 'true'
+        working-directory: bandwidth-reviewer-evals
+        run: |
+          git -C ../blast-radius-demo for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin \
+            | grep -vx -e HEAD -e main | while read -r b; do git -C ../blast-radius-demo branch -f "$b" "origin/$b"; done
+          uv sync --group dev
+          uv run evals run --reviewer bwr-rules --set smoke --agent ${{ matrix.agent }} --out runs/smoke.jsonl
+          uv run evals score runs/smoke.jsonl --source fixture --agent ${{ matrix.agent }}
+          uv run evals gate baselines/smoke-bwr-rules.jsonl runs/smoke.jsonl --source fixture \
+            --agent ${{ matrix.agent }} --max-lost 0
+      - name: Skip note
+        if: env.HAS_FIXTURES != 'true'
+        run: echo "FIXTURES_TOKEN isn't set, so the fixture PRs for ${{ matrix.agent }} were skipped."
