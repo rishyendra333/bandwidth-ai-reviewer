@@ -135,6 +135,6 @@ clean, partial, review_url, reason. FEEDBACK sort keys are `<fingerprint>#<ts>#<
 
 The dispatcher alias gets `pull_requests: write` (spec: read), because `dismiss` replies in the finding's review
 thread and resolves it (`resolveReviewThread`), which needs write. Every other alias matches the spec table:
-fetch `contents/pull_requests/actions: read`; progress `issues, checks: write`; post `pull_requests, issues, checks:
+fetch `contents/pull_requests/actions: read`; progress `pull_requests, issues, checks: write`; post `pull_requests, issues, checks:
 write`; events `contents, pull_requests: read`; learner `pull_requests: read, issues: write`. The finalizer uses the
 `progress` alias.

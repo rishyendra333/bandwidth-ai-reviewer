@@ -36,8 +36,8 @@ def graph_key(repo: str, sha: str) -> str:
 
 
 def client():
-    import boto3
-    return boto3.client("s3")
+    from .deps import s3_client   # the Region's own endpoint (see deps.s3_client)
+    return s3_client()
 
 
 def tar_dir(src: str | Path, arcname: str = ".") -> bytes:

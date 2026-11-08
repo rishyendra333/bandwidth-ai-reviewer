@@ -42,6 +42,22 @@ data "aws_iam_policy_document" "base" {
   }
 
   dynamic "statement" {
+    # Functions outside the VPC publish the custom metrics the alarms watch (ReviewsRequested, AgentCostUsd, ...).
+    # Functions inside the VPC can't reach CloudWatch's API, so they don't get it. Only the BWR namespace.
+    for_each = local.in_vpc ? [] : [1]
+    content {
+      sid       = "PutOwnMetrics"
+      actions   = ["cloudwatch:PutMetricData"]
+      resources = ["*"] # PutMetricData has no resource-level permissions; the namespace condition scopes it
+      condition {
+        test     = "StringEquals"
+        variable = "cloudwatch:namespace"
+        values   = ["BWR"]
+      }
+    }
+  }
+
+  dynamic "statement" {
     for_each = local.in_vpc ? [1] : []
     content {
       # Same actions as AWSLambdaVPCAccessExecutionRole. EC2 network-interface actions have no resource scoping

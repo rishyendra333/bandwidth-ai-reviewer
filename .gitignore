@@ -12,3 +12,9 @@ failure.json
 **/eval/eval-report.*
 *.egg-info/
 .ruff_cache/
+
+# Terraform working files (local applies)
+.terraform/
+*.tfstate
+*.tfstate.*
+images.auto.tfvars.json

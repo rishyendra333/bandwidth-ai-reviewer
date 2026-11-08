@@ -142,3 +142,15 @@ variable "alarm_emails" {
 variable "monthly_budget_usd" {
   type = number
 }
+
+variable "initial_flags_file" {
+  description = "Flag document deployed once when AppConfig is created (for example a demo with lower quotas). Empty = modules/flags/flags.default.json."
+  type        = string
+  default     = ""
+}
+
+variable "create_budget" {
+  description = "Create the AWS Budgets monthly budget (needs access to us-east-1, where AWS Budgets lives)."
+  type        = bool
+  default     = true
+}

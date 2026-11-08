@@ -17,6 +17,7 @@ from ...github.commands import Command, parse_command
 from ...github.post import agent_of_comment
 from ...models import RepoConfig
 from ...registry import route
+from .. import metrics
 from ..deps import Deps, get_deps
 from ..store import agentset, claim_key
 from ._common import Trigger, execution_arn, extract_trigger, log, reply, run_id_for, sqs_messages
@@ -184,6 +185,7 @@ def review(gh, t: Trigger, cmd: Command, run_id: str, reg, deps: Deps) -> str:
         store.set_claim(key, state="running", expect_run=run_id)
         store.put_pr_record(t.repo, t.pr, f"RUN#{run_id}", ttl_days=2, run_id=run_id, head=head, state="running",
                             agents=selected)
+        deps.metrics(metrics.count("ReviewsRequested", s.env))
         return "started"
     except Exception:
         log.exception("dispatch failed for run %s", run_id)

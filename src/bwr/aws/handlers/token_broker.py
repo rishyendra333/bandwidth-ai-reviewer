@@ -13,7 +13,8 @@ from ..deps import Deps, get_deps
 SCOPES: dict[str, dict[str, str]] = {
     "dispatcher": {"pull_requests": "write", "issues": "write", "checks": "write"},
     "fetch": {"contents": "read", "pull_requests": "read", "actions": "read"},
-    "progress": {"issues": "write", "checks": "write"},
+    # GitHub requires pull_requests permission to edit comments on a pull request, even through the issues API.
+    "progress": {"pull_requests": "write", "issues": "write", "checks": "write"},
     "post": {"pull_requests": "write", "issues": "write", "checks": "write"},
     "events": {"contents": "read", "pull_requests": "read"},
     "learner": {"pull_requests": "read", "issues": "write"},

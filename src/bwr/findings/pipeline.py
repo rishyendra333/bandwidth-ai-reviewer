@@ -272,9 +272,8 @@ def _stage_group(p: _Ctx, findings: list[Finding]) -> list[Finding]:
             _merge_into(prev, f)
             p.drop(f, "merged", "group", f"same issue on the same line as {prev.agent}")
         else:
-            if not prev.agents:
-                prev.agents = [prev.agent]
-            prev.agents = list(dict.fromkeys(prev.agents + [f.agent]))
+            # A different issue keeps its own agent in its section; the comment's header names only who found
+            # the main issue (naming both read as if every agent had found it).
             prev.sections.append(f.model_dump())
             p.drop(f, "merged", "group", "same line, different issue: shown as a section")
     return final
@@ -397,8 +396,12 @@ def aggregate(ctx: ReviewContext, bundle, results: list[AgentResult], registry=N
         f.id = f"{pre}-{seq[pre]}"
 
     versions = {r.agent: r.version for r in results}
+    earlier: dict[str, int] = {}
+    for d in p.dropped:
+        if d.reason == "suppressed" and d.detail.startswith("already posted"):
+            earlier[d.agent] = earlier.get(d.agent, 0) + 1
     md = summary(ctx, bundle, stage, results, not_run or {}, seconds, versions, dismissals=dismissals,
-                 unknown=unknown)
+                 unknown=unknown, earlier=earlier)
     inline = []
     for f in stage:
         if f.placement != "inline":
@@ -412,11 +415,19 @@ def aggregate(ctx: ReviewContext, bundle, results: list[AgentResult], registry=N
         counts[f.severity] = counts.get(f.severity, 0) + 1
     order = ["critical", "high", "medium", "low"]
     count_text = ", ".join(f"{counts[s]} {s}" for s in order if counts.get(s))
-    ran = [r.agent for r in results]
     failed = [r for r in results if r.status in ("error", "timeout")]
     status = "error" if results and len(failed) == len(results) else ("partial" if failed else "ok")
-    status_line = (f"Review posted: {count_text}" if stage else
-                   f"No issues found by {', '.join(r for r in ran if r not in {x.agent for x in failed}) or 'any agent'}")
+    finished = [r.agent for r in results if r.status in ("ok", "partial")]
+    if stage:
+        status_line = f"Review posted: {count_text}"
+    elif failed:
+        status_line = (f"Incomplete: {', '.join(r.agent for r in failed)} didn't finish"
+                       + (f"; no issues from {', '.join(finished)}" if finished else ""))
+    elif any(d.reason == "suppressed" and d.detail.startswith("already posted") for d in p.dropped):
+        n = sum(1 for d in p.dropped if d.reason == "suppressed" and d.detail.startswith("already posted"))
+        status_line = f"Nothing new: {n} finding{'s' if n != 1 else ''} still open from an earlier review"
+    else:
+        status_line = f"No issues found by {', '.join(finished) or 'any agent'}"
     return Review(run_id=ctx.run_id, head=ctx.head, summary_md=md, inline=inline, findings=stage, dropped=p.dropped,
                   agents=results, counts=counts, status_line=status_line, clean=not stage, status=status,
                   fingerprints=all_fps)

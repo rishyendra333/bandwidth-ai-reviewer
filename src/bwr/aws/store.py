@@ -272,8 +272,19 @@ class Store:
     def fingerprints(self, repo: str) -> dict[str, dict]:
         return {i["sk"][3:]: i for i in self.query(f"REPO#{repo}", "FP#")}
 
-    def suppressed(self, repo: str) -> set[str]:
-        return {fp for fp, i in self.fingerprints(repo).items() if i.get("state") in SUPPRESS_STATES}
+    def suppressed(self, repo: str, pr: int | None = None) -> set[str]:
+        """Fingerprints not to post again on `pr`. Dismissals count across the repo (the team said no); a finding
+        that's posted or resolved counts only on the PR it was posted on, so the same issue in another PR shows."""
+        out = set()
+        for fp, i in self.fingerprints(repo).items():
+            state = i.get("state")
+            if state not in SUPPRESS_STATES:
+                continue
+            if state in ("posted", "resolved") and pr is not None and i.get("pr") is not None \
+                    and int(i["pr"]) != int(pr):
+                continue
+            out.add(fp)
+        return out
 
     # ---------- quotas ----------
 

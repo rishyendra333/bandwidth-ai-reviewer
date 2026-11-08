@@ -88,8 +88,9 @@ module "network" {
 module "flags" {
   source = "../../modules/flags"
 
-  env         = var.env
-  schema_file = "${path.root}/../../schemas/flags.schema.json"
+  env                = var.env
+  schema_file        = "${path.root}/../../schemas/flags.schema.json"
+  initial_flags_file = var.initial_flags_file
 }
 
 module "observability" {
@@ -105,6 +106,7 @@ module "observability" {
   step_function_names     = [for k in ["fetch", "prepare", "aggregate", "post"] : module.pipeline.function_names[k]]
   agent_names             = keys(local.agents)
   monthly_budget_usd      = var.monthly_budget_usd
+  create_budget           = var.create_budget
 }
 
 module "agent" {

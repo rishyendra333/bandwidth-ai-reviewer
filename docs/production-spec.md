@@ -353,7 +353,7 @@ No `contents: write`: the bot never writes to a repo.
 | --- | --- |
 | Dispatcher | pull_requests: write (head SHA and PR state; `dismiss` replies in the review thread and resolves it), issues: write (status comment), checks: write |
 | Fetch | contents: read, pull_requests: read, actions: read |
-| Progress | issues: write, checks: write |
+| Progress (and the Finalizer) | pull_requests: write (GitHub requires it to edit a comment on a PR), issues: write (status comment), checks: write |
 | Post | pull_requests: write, issues: write, checks: write |
 | Events (Index, Feedback, Setup) | contents: read, pull_requests: read |
 | Learner | pull_requests: read (review history), issues: write (the `learn` reply) |
@@ -553,7 +553,7 @@ class Agent(Protocol):
 | Secret masking | Before any text reaches a model, detected secrets are replaced with `<secret:type:first4…>`. The model judges from the type, the context and features such as entropy, never the full value |
 | Prompt caching | Cache points after the system prompt and tools, and after the context packet; 1-hour TTL where the model supports it |
 | Record and replay | Every model call can be saved and replayed exactly, for tests and the eval smoke tier |
-| Telemetry | Tokens, cost, turns, tool calls and timings per agent: as EMF metrics, and in the agent output |
+| Telemetry | Tokens, cost, turns, tool calls and timings per agent, in the agent output. Post publishes each agent's cost, findings and dropped counts as CloudWatch metrics (`BWR` namespace, `src/bwr/aws/metrics.py`) |
 
 ### 5.4 Adding an agent
 

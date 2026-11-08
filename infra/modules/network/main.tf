@@ -321,7 +321,7 @@ resource "aws_route53_resolver_firewall_domain_list" "allowed" {
 
 resource "aws_route53_resolver_firewall_domain_list" "everything" {
   name    = "${local.prefix}-everything"
-  domains = ["*"]
+  domains = ["*."] # AWS stores the wildcard as "*."
   tags    = var.tags
 }
 
@@ -336,6 +336,9 @@ resource "aws_route53_resolver_firewall_rule" "allow_endpoints" {
   firewall_domain_list_id = aws_route53_resolver_firewall_domain_list.allowed.id
   firewall_rule_group_id  = aws_route53_resolver_firewall_rule_group.this.id
   priority                = 100
+  # AWS endpoint names answer through CNAMEs to other AWS names (S3 bucket hostnames, for example). Trust the chain
+  # behind a name this list allows, instead of checking each hop against the list and blocking the bucket.
+  firewall_domain_redirection_action = "TRUST_REDIRECTION_DOMAIN"
 }
 
 resource "aws_route53_resolver_firewall_rule" "block_everything" {

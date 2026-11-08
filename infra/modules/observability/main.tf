@@ -1,11 +1,12 @@
 # Operations (spec 12): SNS alarm topic, platform alarms, the dashboard and the monthly budget.
 # Per-agent error-rate and throttle alarms live in the agent module.
 #
-# Custom metrics come from the handlers as CloudWatch EMF in namespace var.metric_namespace ("BWR"):
+# Custom metrics come from Dispatcher, Post and Finalizer (PutMetricData, src/bwr/aws/metrics.py), namespace "BWR".
 #   ReviewsRequested, ReviewsPosted, ReviewsFailed     (dimension Env)
 #   AgentCostUsd, AgentFindings, AgentDropped          (dimensions Env, Agent)
 #   IndexLagSeconds                                    (dimension Env; age of the oldest un-indexed default-branch push)
 #   DismissWrongRate7d                                 (dimensions Env, Agent; percent, emitted daily by the learner)
+# IndexLagSeconds and DismissWrongRate7d aren't published yet; their alarms treat missing data as OK.
 
 data "aws_region" "current" {}
 
@@ -185,6 +186,8 @@ resource "aws_cloudwatch_metric_alarm" "dismiss_wrong" {
 # ---------------------------------------------------------------------------------------------------------------
 
 resource "aws_budgets_budget" "monthly" {
+  count = var.create_budget ? 1 : 0
+
   name         = "${local.prefix}-monthly"
   budget_type  = "COST"
   limit_amount = tostring(var.monthly_budget_usd)

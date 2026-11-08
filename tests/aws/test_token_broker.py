@@ -52,7 +52,7 @@ def broker(monkeypatch):
 EXPECTED = {
     "dispatcher": {"pull_requests": "write", "issues": "write", "checks": "write"},
     "fetch": {"contents": "read", "pull_requests": "read", "actions": "read"},
-    "progress": {"issues": "write", "checks": "write"},
+    "progress": {"pull_requests": "write", "issues": "write", "checks": "write"},
     "post": {"pull_requests": "write", "issues": "write", "checks": "write"},
     "events": {"contents": "read", "pull_requests": "read"},
     "learner": {"pull_requests": "read", "issues": "write"},

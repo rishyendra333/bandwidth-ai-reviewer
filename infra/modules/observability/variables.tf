@@ -58,3 +58,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "create_budget" {
+  description = "Create the AWS Budgets monthly budget. AWS Budgets is a global service called in us-east-1; accounts limited to one other Region can't create it (the daily cost alarm still works)."
+  type        = bool
+  default     = true
+}

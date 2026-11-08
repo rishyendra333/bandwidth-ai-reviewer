@@ -97,6 +97,11 @@ def test_suppressed_fingerprints_are_not_posted_again(bundle):
     again = aggregate(bundle.ctx, bundle, [res(f())], REG, suppressed={fp})
     assert not again.findings and again.dropped[-1].reason == "suppressed"
     assert fp in again.fingerprints       # still part of the full analysis (thread auto-resolve relies on it)
+    # the summary says the finding is still open, instead of "No issues"
+    assert again.summary_md.startswith("## Bandwidth Reviewer · Nothing new on")
+    assert "1 finding still open from an earlier review" in again.summary_md.splitlines()[0]
+    assert "Still open from an earlier review: security (1)" in again.summary_md
+    assert "No issues found" not in again.summary_md
 
 
 def test_fingerprint_survives_line_shifts():
@@ -122,6 +127,10 @@ def test_same_line_different_issue_becomes_sections(bundle):
     r = aggregate(bundle.ctx, bundle, [res(sec), res(tst, agent="tests")], REG)
     assert len(r.inline) == 1
     assert "**Medium · Tests** — No test covers this query" in r.inline[0].body
+    # the header and the summary credit each issue only to the agent that found it
+    assert r.inline[0].body.startswith("**High · Security** — SQL built from an f-string")
+    assert "| security | 1 high: SQL built from an f-string |" in r.summary_md
+    assert "| tests | 1 medium: No test covers this query |" in r.summary_md
 
 
 def test_same_root_cause_is_grouped(bundle):
@@ -213,6 +222,14 @@ def test_failed_agent_is_reported_and_status_partial(bundle):
     assert r.status == "partial" and "Didn't finish: tests (error: boom)" in r.summary_md
 
 
+def test_no_findings_with_a_failed_agent_says_incomplete_not_clean(bundle):
+    broken = AgentResult(agent="tests", version="0.9.0", status="error", detail="URLError")
+    r = aggregate(bundle.ctx, bundle, [res(), broken], REG)
+    assert r.summary_md.startswith("## Bandwidth Reviewer · Incomplete: 1 agent didn't finish on")
+    assert "no issues from security" in r.summary_md.splitlines()[0]
+    assert r.status_line == "Incomplete: tests didn't finish; no issues from security"
+
+
 def test_contract_shape(bundle):
     r = aggregate(bundle.ctx, bundle, [res(f())], REG)
     c = to_contract(r, 1.5, "0.1.0")
@@ -262,3 +279,16 @@ def test_conventions_are_never_high(bundle):
 def test_no_registry_uses_defaults(bundle):
     r = aggregate(bundle.ctx, bundle, [res(f())], None)
     assert r.findings[0].id == "SEC-1"
+
+
+def test_a_rule_finding_the_model_doubted_is_called_out_with_the_reason(bundle):
+    doubted = f(deterministic=True, question=True, placement="summary",
+                details="Demoted by the model: it looks like example code.")
+    tst = f(agent="tests", rule="tests/untested-function", severity="low", title="`run_query` has no test",
+            body="Nothing calls it.", confidence=0.9)
+    r = aggregate(bundle.ctx, bundle, [res(doubted), res(tst, agent="tests")], REG)
+    md = r.summary_md
+    assert "**Worth a look:** 1 high or critical finding from a rule, which the model thought might not be real" in md
+    assert "The model's doubt: it looks like example code." in md
+    assert "Also on this line: **Low · Tests** — `run_query` has no test" in md
+    assert "couldn't be placed on a changed line" not in md

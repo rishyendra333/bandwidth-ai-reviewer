@@ -58,6 +58,29 @@ def _split_words(text: str, limit: int) -> tuple[str, str]:
     return head + " …", text[len(head):].strip()
 
 
+def _by_agent(posted: list[Finding]) -> dict[str, list[tuple[str, int, float, str]]]:
+    """Each agent's own findings, as (severity, rank, confidence, title): a finding counts for every agent that found
+    that same issue, and a section (a different issue on the same line) counts only for the agent that found it."""
+    out: dict[str, list[tuple[str, int, float, str]]] = {}
+    for f in posted:
+        for a in dict.fromkeys(f.agents or [f.agent]):
+            out.setdefault(a, []).append((f.severity, f.rank, f.confidence, f.title))
+        for sec in f.sections:
+            sf = Finding.model_validate(sec)
+            for a in dict.fromkeys(sf.agents or [sf.agent]):
+                out.setdefault(a, []).append((sf.severity, sf.rank, sf.confidence, sf.title))
+    return out
+
+
+def _section_lines(ctx: ReviewContext, f: Finding) -> list[str]:
+    """Other issues on the same line (merged into this finding as sections), so a summary entry doesn't hide them."""
+    out = []
+    for sec in f.sections:
+        sf = Finding.model_validate(sec)
+        out.append(f"  - Also on this line: {header(sf)}")
+    return out
+
+
 def header(f: Finding) -> str:
     agents = f.agents or [f.agent]
     who = " + ".join(label(a) for a in agents)
@@ -138,7 +161,9 @@ def _count_text(counts: dict[str, int]) -> str:
 
 def summary(ctx: ReviewContext, bundle, posted: list[Finding], results: list[AgentResult], not_run: dict[str, str],
             seconds: float, versions: dict[str, str], extra_notes: list[str] | None = None,
-            dismissals: list[str] | None = None, unknown: dict[str, str | None] | None = None) -> str:
+            dismissals: list[str] | None = None, unknown: dict[str, str | None] | None = None,
+            earlier: dict[str, int] | None = None) -> str:
+    earlier = earlier or {}
     short = ctx.head[:7]
     inline = [f for f in posted if f.placement == "inline"]
     summ = [f for f in posted if f.placement == "summary"]
@@ -146,12 +171,22 @@ def summary(ctx: ReviewContext, bundle, posted: list[Finding], results: list[Age
     for f in posted:
         counts[f.severity] = counts.get(f.severity, 0) + 1
     ran = [r.agent for r in results]
-    with_findings = {r.agent for r in results if any(f.agent == r.agent or r.agent in f.agents for f in posted)}
-    clean_agents = [a for a in ran if a not in with_findings and next(r for r in results if r.agent == a).status
-                    in ("ok", "partial")]
+    items = _by_agent(posted)
+    with_findings = set(items)
+    clean_agents = [a for a in ran if a not in with_findings and a not in earlier
+                    and next(r for r in results if r.agent == a).status in ("ok", "partial")]
     failed = [r for r in results if r.status in ("error", "timeout")]
     lines: list[str] = []
-    if not posted:
+    if not posted and failed:
+        n = len(failed)
+        tail = f" · no issues from {', '.join(clean_agents)}" if clean_agents else ""
+        lines.append(f"## Bandwidth Reviewer · Incomplete: {n} agent{'s' if n != 1 else ''} didn't finish on "
+                     f"`{short}`{tail}")
+    elif not posted and earlier:
+        n = sum(earlier.values())
+        lines.append(f"## Bandwidth Reviewer · Nothing new on `{short}` · {n} finding{'s' if n != 1 else ''} still "
+                     "open from an earlier review")
+    elif not posted:
         lines.append(f"## Bandwidth Reviewer · No issues found by {', '.join(clean_agents) or 'any agent'} on `{short}`")
     else:
         n = len(posted)
@@ -162,18 +197,20 @@ def summary(ctx: ReviewContext, bundle, posted: list[Finding], results: list[Age
     if posted:
         lines += ["| Agent | Result |", "| --- | --- |"]
         for r in results:
-            mine = [f for f in posted if f.agent == r.agent or r.agent in f.agents]
+            mine = items.get(r.agent) or []
             if not mine:
                 continue
             c: dict[str, int] = {}
-            for f in mine:
-                c[f.severity] = c.get(f.severity, 0) + 1
-            top = max(mine, key=lambda f: (f.rank, f.confidence))
+            for sev, _rank, _conf, _title in mine:
+                c[sev] = c.get(sev, 0) + 1
+            top = max(mine, key=lambda m: (m[1], m[2]))
             more = f" (+{len(mine) - 1} more)" if len(mine) > 1 else ""
-            lines.append(f"| {r.agent} | {_count_text(c)}: {sanitize(top.title)}{more} |")
+            lines.append(f"| {r.agent} | {_count_text(c)}: {sanitize(top[3])}{more} |")
         lines.append("")
     tail = []
-    if posted and clean_agents:
+    if earlier:
+        tail.append("Still open from an earlier review: " + ", ".join(f"{a} ({n})" for a, n in earlier.items()))
+    if (posted or earlier) and clean_agents:
         tail.append(f"No issues: {', '.join(clean_agents)}")
     if not_run:
         tail.append("Not run: " + ", ".join(f"{a} ({why})" for a, why in not_run.items()))
@@ -188,11 +225,26 @@ def summary(ctx: ReviewContext, bundle, posted: list[Finding], results: list[Age
             lines.append(f"I don't know {inline_code(name)}." + (f" Did you mean {inline_code(sugg)}?" if sugg else ""))
         lines.append("")
     highs_out = [f for f in summ if f.rank >= 3]
-    if highs_out:
-        lines.append(f"**Not shown inline:** {len(highs_out)} high or critical finding"
-                     f"{'s' if len(highs_out) != 1 else ''} couldn't be placed on a changed line:")
-        for f in highs_out:
+    doubted = [f for f in highs_out if f.question]
+    unplaced = [f for f in highs_out if not f.question]
+    if doubted:
+        n = len(doubted)
+        lines.append(f"**Worth a look:** {n} high or critical finding{'s' if n != 1 else ''} from a rule, which the "
+                     "model thought might not be real, so it isn't posted inline:")
+        for f in doubted:
             lines.append(f"- {header(f)} · {loc_link(ctx, f'{f.file}:{f.line}')}")
+            doubt = (f.details or "").split("Demoted by the model:", 1)
+            if len(doubt) == 2 and doubt[1].strip():
+                lines.append(f"  The model's doubt: {sanitize(doubt[1].strip()[:300])}")
+            lines += _section_lines(ctx, f)
+        lines.append("")
+    if unplaced:
+        n = len(unplaced)
+        lines.append(f"**Not shown inline:** {n} high or critical finding{'s' if n != 1 else ''} couldn't be placed "
+                     "on a changed line:")
+        for f in unplaced:
+            lines.append(f"- {header(f)} · {loc_link(ctx, f'{f.file}:{f.line}')}")
+            lines += _section_lines(ctx, f)
         lines.append("")
     others = [f for f in summ if f.rank < 3]
     collapsed: list[str] = []
@@ -201,7 +253,8 @@ def summary(ctx: ReviewContext, bundle, posted: list[Finding], results: list[Age
         first = visible.split("\n\n", 2)
         body = first[1] if len(first) > 1 else ""
         collapsed.append(f"- {header(f)} · {loc_link(ctx, f'{f.file}:{f.line}')}\n  {body[:400]}"
-                         + (f"\n\n{sanitize(f.details)}" if f.details and f.agent == "tests" else ""))
+                         + (f"\n\n{sanitize(f.details)}" if f.details and f.agent == "tests" else "")
+                         + "".join("\n" + x for x in _section_lines(ctx, f)))
     seen_notes, raw_seen = [], set()
     for r in results:
         for note in r.notes:

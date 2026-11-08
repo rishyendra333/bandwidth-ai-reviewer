@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from ...github.post import post_review
 from ...github.status import FAILED, render_run
+from .. import metrics
 from .. import s3 as s3u
 from ..deps import Deps, get_deps
 from ..reviewio import full_fingerprints, review_from_json
@@ -62,4 +63,5 @@ def handler(event, context=None, deps: Deps | None = None):
     if run.get("claim"):
         store.set_claim(run["claim"], state="done", review_url=url or "", review_id=res.review_id)
     store.put_pr_record(repo, pr, f"RUN#{run_id}", ttl_days=2, run_id=run_id, head=head, state="done")
+    deps.metrics(metrics.review_posted(review, s.env))
     return {**event, "post": {"review_id": res.review_id, "status_line": review.status_line}}

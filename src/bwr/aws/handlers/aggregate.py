@@ -76,7 +76,7 @@ def handler(event, context=None, deps: Deps | None = None):
     prep = event.get("prepare") or {}
     reg = deps.registry()
     results = load_results(deps, event, reg)
-    suppressed = deps.store.suppressed(repo)
+    suppressed = deps.store.suppressed(repo, event.get("pr"))
     run = deps.store.get_run(run_id) or {}
     seconds = max(0.0, deps.clock() - float(run.get("started") or deps.clock()))
     not_run = prep.get("not_run") or {}

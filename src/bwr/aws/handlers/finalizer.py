@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 
 from ...github import status as st
+from .. import metrics
 from ..deps import Deps, get_deps
 from ._common import log
 
@@ -41,14 +42,26 @@ def handler(event, context=None, deps: Deps | None = None):
         reason = REASONS.get(status) or "internal error"
         body = st.didnt_finish(run_id, reason)
     store.bump_seq(run_id, terminal=True, phase="failed", reason=reason)
-    gh = deps.github(run["installation_id"], run["repo_id"])
-    if run.get("status_comment_id"):
-        gh.update_issue_comment(run["repo"], run["status_comment_id"], body)
-    if run.get("check_run_id"):
-        gh.update_check_run(run["repo"], run["check_run_id"], conclusion="neutral", output=st.check_output(body),
-                            actions=st.check_actions(True))
+    # Book-keeping first, so a GitHub error below can't leave the claim held (which would block the next review).
     if run.get("claim"):
         store.free_claim(run["claim"], run_id)
     store.put_pr_record(run["repo"], run["pr"], f"RUN#{run_id}", ttl_days=2, run_id=run_id, head=run.get("head"),
                         state="failed")
-    return {"run_id": run_id, "status": status, "reason": reason}
+    deps.metrics(metrics.count("ReviewsFailed", deps.settings.env))
+    gh = deps.github(run["installation_id"], run["repo_id"])
+    told = []
+    # Each GitHub update is tried on its own: one being refused shouldn't stop the other, or retry the whole handler.
+    if run.get("status_comment_id"):
+        try:
+            gh.update_issue_comment(run["repo"], run["status_comment_id"], body)
+            told.append("status comment")
+        except Exception as e:   # noqa: BLE001
+            log.warning("finalizer %s: status comment not updated (%s: %s)", run_id, type(e).__name__, str(e)[:200])
+    if run.get("check_run_id"):
+        try:
+            gh.update_check_run(run["repo"], run["check_run_id"], conclusion="neutral",
+                                output=st.check_output(body), actions=st.check_actions(True))
+            told.append("check run")
+        except Exception as e:   # noqa: BLE001
+            log.warning("finalizer %s: check run not updated (%s: %s)", run_id, type(e).__name__, str(e)[:200])
+    return {"run_id": run_id, "status": status, "reason": reason, "updated": told}

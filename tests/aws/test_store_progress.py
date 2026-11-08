@@ -59,3 +59,12 @@ def test_progress_renders_full_status_and_skips_stale(env):
     assert out["skipped"] == "stale"
     assert "blast-radius running" in env.github.issue_comments[0]["body"]
     assert progress.handler({"run_id": "r-p1", "agent": "x", "shadow": True}, None, env.deps)["skipped"] == "shadow"
+
+
+def test_posted_findings_are_suppressed_only_on_their_own_pr(env):
+    st = env.store
+    st.put_fingerprint("org/repo", "fp-posted", "posted", pr=2)
+    st.put_fingerprint("org/repo", "fp-resolved", "resolved", pr=2)
+    st.put_fingerprint("org/repo", "fp-wrong", "dismissed_wrong", pr=2)
+    assert st.suppressed("org/repo", 2) == {"fp-posted", "fp-resolved", "fp-wrong"}
+    assert st.suppressed("org/repo", 5) == {"fp-wrong"}      # a dismissal holds across the repo; the rest don't

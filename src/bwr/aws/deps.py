@@ -15,6 +15,25 @@ from .settings import Settings
 log = logging.getLogger("bwr")
 
 
+def _boto3():
+    import boto3
+    return boto3
+
+
+def s3_client(region: str | None = None):
+    """S3 on the Region's own endpoint, so presigned URLs name `<bucket>.s3.<region>.amazonaws.com`.
+
+    By default boto3 presigns against the legacy global `<bucket>.s3.amazonaws.com`. Inside the VPC that name is
+    blocked by the DNS Firewall and, outside us-east-1, isn't served by the Region's S3 gateway endpoint, so agents
+    couldn't download their bundle."""
+    import os
+
+    from botocore.config import Config
+    region = region or os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
+    return _boto3().client("s3", region_name=region, endpoint_url=f"https://s3.{region}.amazonaws.com",
+                           config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
+
+
 @dataclass
 class Deps:
     settings: Settings
@@ -32,11 +51,21 @@ class Deps:
     secrets: list[str] | None = None                            # webhook secrets (ingress)
     token_fn: Callable[[int, int], str] | None = None           # (installation_id, repository_id) → token
     clock: Callable[[], float] = time.time
+    metrics_fn: Callable[[list[dict]], None] | None = None      # custom metrics (tests inject a recorder)
+
+    def metrics(self, data: list[dict]) -> None:
+        """Publish custom metrics (bwr.aws.metrics). In Lambda: CloudWatch. Elsewhere, unless injected: nothing."""
+        if self.metrics_fn is None:
+            import os
+
+            from .metrics import cloudwatch_publisher, null_publisher
+            self.metrics_fn = (cloudwatch_publisher(lambda: self.client("cloudwatch"))
+                               if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else null_publisher)
+        self.metrics_fn(data)
 
     def client(self, name: str):
         if name not in self._clients:
-            import boto3
-            self._clients[name] = boto3.client(name)
+            self._clients[name] = s3_client() if name == "s3" else _boto3().client(name)
         return self._clients[name]
 
     @property
