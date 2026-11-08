@@ -251,3 +251,72 @@ def test_test_edited_to_match_new_behavior_is_a_summary_question(agent, bundle_o
     [f] = kit.by_rule(res, "tests/tests-edited-to-match")
     assert f.question and f.placement == "summary" and f.file == "tests/test_pricing.py" and f.line == 5
     assert "`total`" in f.title
+
+
+# ---------- tests that reach a view through its URL ----------
+
+DJ_BASE = {
+    "app/__init__.py": "",
+    "app/views.py": "def index(request):\n    return 'ok'\n",
+    "app/urls.py": "from django.urls import path\nfrom . import views\n\nurlpatterns = [\n"
+                   "    path('', views.index, name='index'),\n]\n",
+    "app/tests/__init__.py": "",
+    "app/tests/test_index.py": "def test_index(client):\n    assert client.get('/').status_code == 200\n",
+}
+DJ_VIEWS = (
+    "def index(request):\n    return 'ok'\n\n\n"
+    "def _pause(check):\n"
+    "    if check.status == 'paused':\n"
+    "        return False\n"
+    "    check.status = 'paused'\n"
+    "    return True\n\n\n"
+    "def bulk_pause(request):\n"
+    "    n = sum(_pause(c) for c in request.checks)\n"
+    "    return {'n_changed': n}\n"
+)
+DJ_URLS = ("from django.urls import path\nfrom . import views\n\nurlpatterns = [\n"
+           "    path('', views.index, name='index'),\n"
+           "    path('checks/bulk/pause', views.bulk_pause, name='bulk-pause'),\n]\n")
+
+
+def _dj_head(test_body: str):
+    return {**DJ_BASE, "app/views.py": DJ_VIEWS, "app/urls.py": DJ_URLS,
+            "app/tests/test_bulk.py": f"def test_bulk(client):\n    r = {test_body}\n    assert r.status_code == 200\n"}
+
+
+def test_view_and_its_helper_count_as_tested_when_a_test_requests_the_url(agent, bundle_of, kit):
+    b = bundle_of(DJ_BASE, _dj_head("client.post('/api/v3/checks/bulk/pause', {})"))
+    res = kit.run(agent, b)
+    assert kit.by_rule(res, "tests/untested-function") == []
+    assert kit.by_rule(res, "tests/untested-branch") == []
+
+
+def test_a_test_naming_the_route_counts_too(agent, bundle_of, kit):
+    b = bundle_of(DJ_BASE, _dj_head("client.post(reverse('bulk-pause'), {})"))
+    assert kit.by_rule(kit.run(agent, b), "tests/untested-function") == []
+
+
+def test_a_test_of_a_different_url_does_not_count(agent, bundle_of, kit):
+    b = bundle_of(DJ_BASE, _dj_head("client.post('/api/v3/checks/bulk/resume', {})"))
+    flagged = {f.symbol for f in kit.by_rule(kit.run(agent, b), "tests/untested-function")}
+    assert {"bulk_pause", "_pause"} <= flagged
+
+
+def test_route_index_reads_flask_express_and_go_routes():
+    import importlib.util
+    import pathlib
+    spec = importlib.util.spec_from_file_location(
+        "tests_routes", pathlib.Path(__file__).parents[1] / "rules" / "routes.py")
+    rt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rt)
+    files = {
+        "app.py": "@app.route('/api/quote/total')\ndef quote(req):\n    pass\n",
+        "routes/orders.js": "router.post('/orders/:id/refund', auth, refundOrder)\n",
+        "main.go": 'mux.HandleFunc("/healthz/ready", h.ready)\n',
+    }
+    idx = rt.build(list(files), files.get)
+    assert idx.urls["quote"] == {"api/quote/total"}
+    assert "refundOrder" not in idx.urls   # "orders" alone is too generic to match on
+    assert idx.urls["ready"] == {"healthz/ready"}
+    assert rt.fixed_part("checks/<uuid:code>/pause") is None
+    assert rt.fixed_part("^api/v1/items/(?P<pk>\\d+)$") == "api/v1/items"

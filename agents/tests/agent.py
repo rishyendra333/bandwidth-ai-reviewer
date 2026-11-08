@@ -25,6 +25,7 @@ from bwr.models import SEVERITY_RANK, AgentResult, Applicability, Candidate, Dro
 
 from .rules import branches as br
 from .rules import frameworks as fw
+from .rules import routes as rt
 from .rules.lint import lint_test
 
 RULE_FN = "tests/untested-function"
@@ -57,7 +58,10 @@ class Agent(BaseAgent):
         graph = bundle.graph()[0]
         coverage = _coverage(ctx)
         changed = {(s.file, s.qualname): s for s in ctx.changed_symbols}
-        test_files = [f for f in bundle.files("head") if is_test_path(f)]
+        head_files = bundle.files("head")
+        test_files = [f for f in head_files if is_test_path(f)]
+        routes = rt.build([f for f in head_files if not is_test_path(f)], bundle.read,
+                          self.changed_source_files(ctx))
         out: list[Candidate] = []
         changed_ids: dict[str, str] = {}
         for path in self.changed_source_files(ctx):
@@ -78,14 +82,16 @@ class Agent(BaseAgent):
                     continue
                 changed_ids[row["id"]] = row["qualname"]
                 cand = self._function_candidate(ctx, bundle, graph, row, lines, owner[row["id"]], fd,
-                                                changed.get((path, row["qualname"])), coverage, test_files)
+                                                changed.get((path, row["qualname"])), coverage, test_files,
+                                                routes)
                 if cand is not None:
                     out.append(cand)
         out += self._edited_tests(ctx, bundle, graph, changed_ids)
         out.sort(key=lambda c: _importance_c(c), reverse=True)
         return out[:MAX_CANDIDATES]
 
-    def _function_candidate(self, ctx, bundle, graph, row, lines, added, fd, changed_sym, coverage, test_files):
+    def _function_candidate(self, ctx, bundle, graph, row, lines, added, fd, changed_sym, coverage, test_files,
+                            routes=None):
         path, start, end = row["file"], row["start_line"], row["end_line"]
         name, qual = row["name"], row["qualname"]
         lang = fd.language or fw.family(None, path)
@@ -108,6 +114,13 @@ class Agent(BaseAgent):
         if not reach["tests"] and len(name) >= MIN_TEXT_MATCH_NAME:
             rx = re.compile(rf"\b{re.escape(name)}\b")
             mentioned = [f for f in test_files if rx.search(bundle.read(f) or "")]
+        if not reach["tests"] and not mentioned and routes is not None:
+            # Web tests request a URL and the router calls the view: count a test that requests the URL of this
+            # function, or of a view that calls it within 3 hops, as reaching it.
+            for handler in dict.fromkeys([name] + [c["qualname"].rsplit(".", 1)[-1] for c in reach["callers"]]):
+                if routes.handles(handler):
+                    mentioned += [f for f in routes.tests_reaching(handler, test_files, bundle.read)
+                                  if f not in mentioned]
         reaching_files = [t["file"] for t in reach["tests"]] + mentioned
         closest = fw.closest_test_file(bundle, path, reaching_files)
         entry = bool(row["is_entry"]) or reach["entry"]
