@@ -124,6 +124,7 @@ In order. The reasons are in [docs/quality-plan.md](docs/quality-plan.md).
 | Repo ownership | Transfer both repos to the new owner's GitHub org. The checklist is in the evals repo's `HANDOFF.md` |
 | Hard-coded owner (`rishyendra333/...`) in workflows and scripts | Replace it after the transfer. Find every copy with `grep -rn rishyendra333 . --exclude-dir=.git --exclude-dir=.venv` |
 | `FIXTURES_TOKEN` (this repo's CI) | A read-only token for the fixture and eval repos. Without it, the per-agent fixture gates are skipped |
+| Repository variables for the Terraform `plan` job (`AWS_REGION`, `AWS_PLAN_ROLE_ARN_DEV/_PROD`, `TF_STATE_BUCKET_DEV/_PROD`) | Not set, so `plan` is skipped on PRs. Set them once the AWS account exists. They're listed at the top of `.github/workflows/terraform.yml` |
 | `REVIEWER_REPO_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK` (evals repo) | See the evals repo's `HANDOFF.md` |
 | CODEOWNERS teams (`@bandwidth/reviewer-*`) | Replace with the real owning team |
 | Agent `owner` fields in `agents/*/manifest.yaml` | Name one person per agent |

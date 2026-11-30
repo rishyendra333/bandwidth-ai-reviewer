@@ -21,6 +21,7 @@ on:
       - "infra/**"
       - "agents/*/manifest.yaml"
       - ".github/workflows/terraform.yml"
+      - "!**/*.md"
 
 permissions:
   contents: read
@@ -94,8 +95,9 @@ jobs:
         run: uvx checkov@3 -d infra --framework terraform --quiet --compact
 
   plan:
-    # Never for fork PRs: plan executes provider code with cloud credentials.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Never for fork PRs: plan executes provider code with cloud credentials. Skipped until the repository
+    # variables above are set (AWS_REGION is the switch), so a repo with no AWS account yet still goes green.
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.AWS_REGION != ''
     needs: static
     runs-on: ubuntu-latest
     timeout-minutes: 30
