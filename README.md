@@ -1,5 +1,8 @@
 # Bandwidth AI Code Reviewer
 
+> **New here?** Read [HANDOFF.md](HANDOFF.md) (status and next steps), then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+> (how it works and why). Using an AI assistant? It should read [AGENTS.md](AGENTS.md) first.
+
 A private GitHub App that reviews a pull request when someone with write access comments `@bandwidth-reviewer review`.
 - **What it does:** runs specialist agents on Amazon Bedrock in Bandwidth's own AWS account, and posts one review with inline comments.
 - **What it doesn't do:** run on its own, block a merge, approve or rewrite a PR.
@@ -72,13 +75,17 @@ Agents run in a VPC with no internet; only the token broker can sign as the App 
 
 | To | Read |
 | --- | --- |
-| Understand the design | [docs/production-spec.md](docs/production-spec.md) |
+| Take over the project | [HANDOFF.md](HANDOFF.md) |
+| Understand how it works and why | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), then the full [docs/production-spec.md](docs/production-spec.md) |
+| Find any doc | [docs/README.md](docs/README.md) |
 | Test it yourself, with and without keys | [docs/TESTING.md](docs/TESTING.md) |
 | Install the App and deploy to AWS | [docs/INSTALL.md](docs/INSTALL.md), [infra/README.md](infra/README.md) |
 | Operate it: alarms, rollbacks, rotations | [docs/RUNBOOK.md](docs/RUNBOOK.md) |
 | Review security and data handling | [docs/SECURITY.md](docs/SECURITY.md) |
 | Add an agent | [docs/ADDING-AN-AGENT.md](docs/ADDING-AN-AGENT.md) |
 | See the Lambda and Step Functions contract | [docs/pipeline-contract.md](docs/pipeline-contract.md) |
+| Run a live demo on AWS | [docs/DEMO-SETUP.md](docs/DEMO-SETUP.md) |
+| Improve review quality | [docs/quality-plan.md](docs/quality-plan.md) |
 
 ## Related repos
 
