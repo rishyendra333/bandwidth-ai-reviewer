@@ -30,7 +30,7 @@ All four changes were applied before the reviewers ran (spec 3.3, 4.5, 11.2; pla
 | Code graph, change detection, impact walk, contracts | `agents/blast-radius/blast_radius/graph`, `changes.py`, `impact.py`, `contracts.py` | `bwr_knowledge` |
 | Agent loop with budgets, forced finish, record/replay | `blast_radius/agent/loop.py`, `bedrock.py`, `tools.py` | `bwr_sdk` |
 | Deterministic checks, aggregation, rendering | `checks.py`, `aggregate.py`, `render.py` | Starting point for `bwr_pipeline` and the blast-radius agent |
-| Message catalog, config schema, command grammar | [spec.md](spec.md), [implementation-plan.md](implementation-plan.md), `messages.py`, `commands.py` | `bwr_core` |
+| Message catalog, config schema, command grammar | `spec.md` (an earlier draft, not kept), `implementation-plan.md` (blast-radius-demo), `messages.py`, `commands.py` | `bwr_core` |
 | Bedrock API key auth for accounts without IAM users | `demo-repo` (commit `a62e32d`) | The fallback when IAM roles can't be created |
 | Eval harness, cases, judge, scorer | `bandwidth-reviewer-evals` | The release gate |
 

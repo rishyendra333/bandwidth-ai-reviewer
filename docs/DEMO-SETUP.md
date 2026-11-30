@@ -1,7 +1,13 @@
 # Demo setup: the Bandwidth Reviewer live on AWS
 
 This gets `@<your-app-name> review` working on pull requests in `blast-radius-demo`, backed by the real AWS
-pipeline, so you can show it to the Bandwidth team. One helper script, `scripts/demo-aws.sh`, does the work. You run
+pipeline, so you can show it to the Bandwidth team. It's written for a Mac and a personal or student AWS account. For
+a real install in Bandwidth's account, use [INSTALL.md](INSTALL.md) instead.
+
+Throughout, replace:
+- `<your-github-user>` with the GitHub account that will own the demo App and the copy of `blast-radius-demo`
+  (set `BWR_DEMO_REPO=<owner>/blast-radius-demo` if it's not the default owner in `scripts/demo-aws.sh`);
+- `<your-aws-login>` with the IAM user or identity you sign in to AWS as. One helper script, `scripts/demo-aws.sh`, does the work. You run
 it once per step; each time it says what it's doing, checks that it worked, and prints the next command.
 
 - **Time:** about 2 hours, mostly waiting. Do it 1-2 days before the demo.
@@ -28,7 +34,7 @@ the script. Never paste them into chat, a PR or a file in the repos.
 1. Open the **Terminal** app: press **⌘ Space**, type `Terminal`, press **Return**.
 2. Go to the repo folder. Paste this and press **Return**:
    ```bash
-   cd "/Users/kaushikmedamanuri/Downloads/COMP 523/bandwidth-ai-reviewer"
+   cd path/to/bandwidth-ai-reviewer
    ```
    Every `./scripts/demo-aws.sh …` command below must be run from this folder. If you open a new Terminal window
    later, run this `cd` line again first.
@@ -58,8 +64,8 @@ published checksum.
 
 ### 2a. Make an access key for your own login, in the browser
 
-Your AWS login is a UNC student account (`rishim@unc.edu`). UNC's policy on it allows almost everything, with two
-limits that matter here:
+These steps were first run on a UNC student AWS account. Student and sandbox accounts often have two limits that
+matter here:
 - **Only the us-west-2 (Oregon) Region.** The script uses us-west-2 for everything.
 - **You can't create new users** (that's the error you got). You don't need one: make an access key for your own
   login instead.
@@ -67,8 +73,8 @@ limits that matter here:
 1. Go to <https://console.aws.amazon.com> and sign in. At the top right, make sure the Region says **Oregon**
    (us-west-2); if not, click it and choose **US West (Oregon)**.
 2. In the search bar at the top, type `IAM` and open **IAM**.
-3. Left menu: **Users** → click **rishim@unc.edu**. (If the list doesn't load, which UNC's policy can cause, click your
-   name at the top right → **Security credentials** instead.)
+3. Left menu: **Users** → click `<your-aws-login>`. (If the list doesn't load, which a restrictive account policy
+   can cause, click your name at the top right → **Security credentials** instead.)
 4. **Security credentials** tab → scroll to **Access keys** → **Create access key**.
 5. Choose **Command Line Interface (CLI)**, tick the box at the bottom, click **Next**, then **Create access key**.
 6. Keep this page open. It shows the **Access key ID** (starts with `AKIA`) and the **Secret access key**. The secret
@@ -76,8 +82,8 @@ limits that matter here:
 
 This key can do everything your login can, so keep it only in Terminal (step 2b) and delete it after the demo.
 
-This account is UNC's, shared with other students, so its costs go to UNC or your course. Check with your instructor
-or TA that a week-long deploy is fine before step 4.
+If the account belongs to someone else (a university, a course, an employer), check that a week-long deploy is fine
+before step 4.
 
 ### 2b. Give the key to the script
 
@@ -98,7 +104,7 @@ It asks four questions:
 key, how many Lambda functions your account can run at once, and that the Claude models answer (one tiny model call,
 less than a cent).
 
-**You should see:** `Logged in to account 516647891652 as user/rishim@unc.edu`, then the Lambda and Bedrock lines.
+**You should see:** `Logged in to account <account-id> as user/<your-aws-login>`, then the Lambda and Bedrock lines.
 
 **If it says the Lambda limit is low** (new accounts start at 10): the demo still works, but ask AWS for more now,
 since it can take up to a day. In the AWS console, search `Service Quotas` → **AWS services** → **AWS Lambda** →
@@ -115,8 +121,8 @@ a few minutes, then check again:
 ---
 
 **Which Claude model the demo uses.** The bot normally uses Sonnet for its careful steps and Haiku for quick ones.
-In the UNC account only Haiku 4.5 works reliably: Sonnet needs a one-time AWS Marketplace sign-up, and UNC's policy
-blocks that. So the demo uses Haiku 4.5 for everything. If a UNC admin enables Sonnet 4.5 in Bedrock, run
+In the UNC student account only Haiku 4.5 worked: Sonnet needs a one-time AWS Marketplace sign-up, and the account
+policy blocked that. So the demo uses Haiku 4.5 for everything by default. If your account can call Sonnet 4.5, run
 `export BWR_DEMO_SMART_MODEL=us.anthropic.claude-sonnet-4-5-20250929-v1:0` and then the deploy step again.
 
 ---
@@ -166,7 +172,7 @@ It asks you to confirm: type `y` and Return.
 3. Creates everything else. **10-15 minutes**, with a running count of finished resources:
    - the public web address GitHub sends comments to;
    - the queues and the Step Functions workflow that runs a review;
-   - one Lambda function per agent (5);
+   - one Lambda function per agent (one per `agents/*/manifest.yaml`);
    - the database, storage, private network, alarms and dashboard.
 
 **You should see:** `The reviewer is live at https://….execute-api.us-west-2.amazonaws.com/webhook`.
@@ -188,9 +194,9 @@ The App is the bot's GitHub account: `bandwidth-reviewer-dev`.
 in your browser with one button.
 
 **In the browser:**
-1. Make sure you're signed in to GitHub as `rishyendra333`.
+1. Make sure you're signed in to GitHub as `<your-github-user>`.
 2. Click **Create the bandwidth-reviewer-dev App**.
-3. On GitHub's page, click **Create GitHub App for rishyendra333**.
+3. On GitHub's page, click **Create GitHub App for <your-github-user>**.
 4. GitHub sends you to the bandwidth-ai-reviewer repo page. Look at the **address bar**: it ends in
    `?code=SOMETHING&state=bwr`. Copy the `SOMETHING` part (everything between `code=` and `&`).
 
@@ -227,7 +233,7 @@ Paste your code in place of `SOMETHING`:
 **Then install the App, in the browser:**
 1. Open <https://github.com/settings/apps/bandwidth-reviewer-dev/installations> (or use your App's name if you changed
    it).
-2. Click **Install** next to `rishyendra333`.
+2. Click **Install** next to `<your-github-user>`.
 3. Choose **Only select repositories**, pick **blast-radius-demo**, and click **Install**.
 4. Look at the address bar of the page you land on: it ends in `/installations/12345678`. Copy that number.
 
@@ -263,9 +269,9 @@ links:
 | Add a NAT gateway | an AWS resource that costs about $32 a month | infra |
 
 **Try it:** open the first link. In the comment box at the bottom, type `@` followed by **your App's exact name**,
-then `review`, and click **Comment**. For example, if your App is `bandwidth-reviewer-rishim-demo-1`:
+then `review`, and click **Comment**. For example, if your App is `bandwidth-reviewer-demo-1`:
 ```
-@bandwidth-reviewer-rishim-demo-1 review
+@bandwidth-reviewer-demo-1 review
 ```
 The `prs` and `status` steps print the exact line to use. A comment naming any other bot (such as
 `@bandwidth-reviewer-dev`) is silently ignored.
@@ -311,7 +317,7 @@ review. Then comment `@<your-app-name> review` again for a full first review.
 
 1. **The problem.** Open the "Add the carrier client" PR and show the line with the API key.
 2. **The trigger.** Comment `@` + your App's name + ` review`. Point out that nothing ran until someone asked.
-3. **While it runs.** AWS console → **Step Functions** → the `bwr-dev-review` state machine → the newest run. The 5 agents
+3. **While it runs.** AWS console → **Step Functions** → the `bwr-dev-review` state machine → the newest run. The agents
    run side by side, then one step merges their findings.
 4. **The result.** The review: a comment on the exact line, and a summary for the rest. The check run never blocks
    merging.
@@ -340,7 +346,7 @@ the state bucket. It also logs Docker out of the registry and switches the GitHu
 
 Then three things by hand:
 1. **Delete the App:** `https://github.com/settings/apps/bandwidth-reviewer-dev/advanced` → **Delete GitHub App**.
-2. **Delete the access key:** AWS console → **IAM** → **Users** → `rishim@unc.edu` (or your name at the top right →
+2. **Delete the access key:** AWS console → **IAM** → **Users** → `<your-aws-login>` (or your name at the top right →
    **Security credentials**) → the key → **Actions** → **Deactivate**, then **Delete**.
 3. **Delete the demo folder:**
    ```bash

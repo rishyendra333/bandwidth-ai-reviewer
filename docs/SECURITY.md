@@ -11,7 +11,7 @@ For Bandwidth's security and compliance review. The design is [production-spec.m
 
 | Threat | Control | Where |
 | --- | --- | --- |
-| Running PR code | **Never checked out, installed, built or run.** Files are read from git objects only: symlinks and submodules aren't readable, and checkout filters, hooks and LFS never run. HCL is parsed, never run; modules are never downloaded | `src/bwr/bundle.py`, `agents/blast-radius/blast_radius/gitio.py`, `agents/infra/` |
+| Running PR code | **Never checked out, installed, built or run.** Files are read from git objects only: symlinks and submodules aren't readable, and checkout filters, hooks and LFS never run. HCL is parsed, never run; modules are never downloaded | `src/bwr/bundle.py`, `src/bwr/code/gitio.py`, `agents/infra/` |
 | Agents reaching the internet | **Private subnets with no NAT and no internet gateway.** The only routes out are VPC endpoints for S3, DynamoDB, Bedrock and X-Ray. Endpoint policies are pinned to our account, buckets and table. Route 53 DNS Firewall allows only those names | `infra/modules/network/` |
 | Agents holding credentials | **No GitHub tokens and no S3 permissions.** Agents read the bundle and write their output only through this run's presigned URLs, which last 15 minutes | `infra/modules/agent/`, `src/bwr/aws/handlers/agent.py` |
 | Prompt injection: leaking code | **Each run is isolated.** Tool paths are normalized and must name a file in the reviewed commit. `/tmp` is wiped at the start and end of each run. Each run's bundle has its own URLs | `src/bwr/sdk/tools.py`, `src/bwr/bundle.py` |

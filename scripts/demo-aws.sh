@@ -17,7 +17,7 @@ DEV="$REPO_DIR/infra/envs/dev"
 DEMO="${BWR_DEMO_DIR:-$HOME/bwr-demo}"
 REGION="${BWR_DEMO_REGION:-us-west-2}"   # UNC student accounts may only use us-west-2
 TF_VERSION="1.17.1"
-DEMO_REPO="rishyendra333/blast-radius-demo"
+DEMO_REPO="${BWR_DEMO_REPO:-rishyendra333/blast-radius-demo}"   # e.g. BWR_DEMO_REPO=owner/name for reset-pr elsewhere
 PRODUCT_URL="https://github.com/rishyendra333/bandwidth-ai-reviewer"
 HAIKU="us.anthropic.claude-haiku-4-5-20251001-v1:0"
 # The model for the careful steps (judging and checking findings). Normally Sonnet; Sonnet needs a one-time AWS

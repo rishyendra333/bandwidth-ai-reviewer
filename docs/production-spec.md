@@ -1,6 +1,6 @@
 # Bandwidth AI Code Reviewer — Production Spec
 
-Nov 4, 2026 · Status: v3, revised after /autoplan with strategy, engineering, developer-experience and security reviews (record: [production-spec-review.md](production-spec-review.md)) · Plan: [production-plan.md](production-plan.md) · Evals: [bandwidth-reviewer-evals](https://github.com/rishyendra333/bandwidth-reviewer-evals) ([reviewer contract](https://github.com/rishyendra333/bandwidth-reviewer-evals/blob/main/docs/reviewer-contract.md)) · Background: [spec.md](spec.md), [agent-setup.md](agent-setup.md)
+Nov 4, 2026 · Status: v3, revised after /autoplan with strategy, engineering, developer-experience and security reviews (record: [production-spec-review.md](production-spec-review.md)) · Plan: [production-plan.md](production-plan.md) · Evals: [bandwidth-reviewer-evals](https://github.com/rishyendra333/bandwidth-reviewer-evals) ([reviewer contract](https://github.com/rishyendra333/bandwidth-reviewer-evals/blob/main/docs/reviewer-contract.md)) · Background: the Oct 2026 drafts (`spec.md`, `agent-setup.md`), not kept in this repo
 
 ## 1. Summary
 

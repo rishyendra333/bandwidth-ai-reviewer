@@ -45,7 +45,7 @@ AI does most of the typing, so the plan is built around what AI can't speed up:
 | --- | --- | --- |
 | Blast-radius prototype (`agents/blast-radius`, moved from `blast-radius-demo/.github/bandwidth-reviewer`) | Tree-sitter graph, change detection, impact walk, deterministic checks, a Converse loop (budgets, forced finish, record/replay), renderer, 69 tests, `--merge-base`. Caught 10/10 on fixtures | `bwr_knowledge`, `bwr_sdk` and `agents/blast_radius` |
 | Per-agent prototypes (GitHub Actions, Oct 5–23) | One per agent | Ported into `agents/<name>/` |
-| First-mock plan ([implementation-plan.md](implementation-plan.md)) | Message catalog, config schema, command grammar | Carried over into `bwr_core` |
+| First-mock plan (`implementation-plan.md` (blast-radius-demo)) | Message catalog, config schema, command grammar | Carried over into `bwr_core` |
 | Eval pipeline (`bandwidth-reviewer-evals`) | Contract v1, runner over real PRs, baselines (diff-only, grep agent), judge plus human audit, model-based sorting, gate, validate, CI, RUNBOOK; 479+ cases with SHAs and merge bases prepared | The release gate from day 2 |
 
 ## 2. Repo layout (`bandwidth-reviewer`, a uv workspace)
